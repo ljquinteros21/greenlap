@@ -1079,14 +1079,8 @@
 
     <div class="form-row">
       <div class="form-group">
-        <label>Hora del día</label>
-        <select id="tc-time">
-          <option value="🌅 Mañana (08:00–12:00)">🌅 Mañana (08:00–12:00)</option>
-          <option value="☀️ Mediodía (12:00–15:00)">☀️ Mediodía (12:00–15:00)</option>
-          <option value="🌇 Tarde (15:00–19:00)">🌇 Tarde (15:00–19:00)</option>
-          <option value="🌆 Atardecer (19:00–21:00)">🌆 Atardecer (19:00–21:00)</option>
-          <option value="🌙 Noche (21:00–00:00)">🌙 Noche (21:00–00:00)</option>
-        </select>
+        <label>Hora exacta del día (iRacing)</label>
+        <input type="time" id="tc-time" value="14:00" style="background:var(--bg4);border:1px solid var(--line);color:var(--text);font-family:var(--mono);font-size:14px;padding:9px 12px;border-radius:3px;outline:none;width:100%;color-scheme:dark">
       </div>
       <div class="form-group">
         <label>Estado del cielo</label>
@@ -2074,7 +2068,7 @@ function saveTestCondition() {
     id: Date.now(),
     track,
     car: document.getElementById('tc-car').value,
-    timeOfDay: document.getElementById('tc-time').value,
+    time: document.getElementById('tc-time').value,
     sky: document.getElementById('tc-sky').value,
     rain: document.getElementById('tc-rain').value,
     setup: document.getElementById('tc-setup').value || '—',
@@ -2122,9 +2116,9 @@ function renderTestConditions() {
       </div>
       <div class="cond-grid">
         <div class="cond-item">
-          <div class="sky-icon">${c.timeOfDay.split(' ')[0]}</div>
-          <div class="cond-val" style="font-size:13px">${c.timeOfDay.replace(/^[^\s]+\s/,'')}</div>
-          <div class="cond-lbl">Hora del día</div>
+          <div class="sky-icon">🕐</div>
+          <div class="cond-val">${c.time || c.timeOfDay || '—'}</div>
+          <div class="cond-lbl">Hora (iRacing)</div>
         </div>
         <div class="cond-item">
           <div class="sky-icon">${c.sky.split(' ')[0]}</div>
@@ -2207,7 +2201,7 @@ const GS = {
 function initSheets() {
   renderSyncBar();
   if (GS.url) {
-    syncFromSheets(); // carga datos al abrir
+    setTimeout(function() { syncFromSheets(); }, 400);
   }
 }
 
@@ -2353,24 +2347,16 @@ function closeSheetsModal() { document.getElementById('sheetsModal').classList.r
 async function saveSheetsUrl() {
   const url = document.getElementById('sheetsUrlInput').value.trim();
   if (!url) { alert('Pegá la URL del Web App primero.'); return; }
+  if (!url.includes('script.google.com')) {
+    alert('La URL no parece correcta.\nTiene que empezar con:\nhttps://script.google.com/macros/s/.../exec');
+    return;
+  }
   GS.url = url;
   localStorage.setItem('gl_sheets_url', url);
   closeSheetsModal();
   renderSyncBar();
-  // Test de conexión
-  setSyncStatus('🔌 Probando conexión...', 'var(--yellow)');
-  try {
-    const res = await fetch(`${url}?action=ping`);
-    const data = await res.json();
-    if (data.ok) {
-      setSyncStatus('✅ Conexión exitosa. Cargando datos...', 'var(--green)');
-      setTimeout(syncFromSheets, 500);
-    } else {
-      setSyncStatus('⚠ Conectado pero respuesta inesperada', 'var(--yellow)');
-    }
-  } catch(e) {
-    setSyncStatus('❌ No se pudo conectar. Revisá la URL.', 'var(--red)');
-  }
+  setSyncStatus('🔌 Conectando...', 'var(--yellow)');
+  await syncFromSheets();
 }
 
 function clearSheetsUrl() {
@@ -2427,4 +2413,3 @@ document.addEventListener('DOMContentLoaded', function() {
 
 </body>
 </html>
-
