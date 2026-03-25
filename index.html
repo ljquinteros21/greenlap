@@ -2192,8 +2192,14 @@ function preloadCalendar2026() {
 //  GOOGLE SHEETS SYNC
 // ══════════════════════════════════════════
 
+// ══ CONFIGURACIÓN CENTRAL ══════════════════
+// Pegá acá la URL de tu Google Apps Script Web App
+// Esta URL es la misma para TODOS los pilotos
+const SHEETS_URL = localStorage.getItem('gl_sheets_url') || '';
+// ═══════════════════════════════════════════
+
 const GS = {
-  url: localStorage.getItem('gl_sheets_url') || '',
+  url: SHEETS_URL,
   syncing: false,
   lastSync: localStorage.getItem('gl_last_sync') || null
 };
@@ -2201,7 +2207,14 @@ const GS = {
 function initSheets() {
   renderSyncBar();
   if (GS.url) {
+    // Carga automática al abrir
     setTimeout(function() { syncFromSheets(); }, 400);
+    // Auto-refresh cada 90 segundos mientras la app está abierta
+    setInterval(function() {
+      if (GS.url && !GS.syncing && !document.hidden) {
+        syncFromSheets();
+      }
+    }, 90000);
   }
 }
 
@@ -2218,12 +2231,16 @@ function renderSyncBar() {
   } else {
     const last = GS.lastSync ? new Date(GS.lastSync).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}) : '—';
     bar.innerHTML = `
-      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-        <span style="font-family:var(--mono);font-size:10px;color:var(--green)">✅ Conectado a Google Sheets</span>
-        <span style="font-family:var(--mono);font-size:10px;color:var(--text-dim)">Última sync: ${last}</span>
-        <button class="btn" style="padding:5px 12px;font-size:10px" onclick="syncFromSheets()" id="btnPull">⬇ Cargar</button>
-        <button class="btn" style="padding:5px 12px;font-size:10px" onclick="syncToSheets()" id="btnPush">⬆ Guardar</button>
-        <button class="btn" style="padding:5px 12px;font-size:10px;border-color:var(--text-dim);color:var(--text-dim)" onclick="openSheetsModal()">⚙️</button>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between">
+        <div style="display:flex;align-items:center;gap:10px">
+          <span style="font-family:var(--mono);font-size:10px;color:var(--green)">✅ Sheets conectado</span>
+          <span style="font-family:var(--mono);font-size:10px;color:var(--text-dim)">Sync: ${last}</span>
+        </div>
+        <div style="display:flex;gap:6px">
+          <button class="btn btn-primary" style="padding:5px 14px;font-size:10px" onclick="syncFromSheets()">⬇ Actualizar datos</button>
+          <button class="btn" style="padding:5px 14px;font-size:10px" onclick="syncToSheets()">⬆ Subir mis datos</button>
+          <button class="btn" style="padding:5px 10px;font-size:10px;border-color:var(--text-dim);color:var(--text-dim)" onclick="openSheetsModal()" title="Configurar">⚙️</button>
+        </div>
       </div>`;
   }
 }
@@ -2252,7 +2269,7 @@ async function syncFromSheets() {
     renderPilotTabs();
     renderLapTable();
     renderBestByTrack();
-    setSyncStatus('✅ Datos cargados correctamente', 'var(--green)');
+    setSyncStatus('✅ Datos actualizados — ' + (laps.length + notes.length + standings.length + testConds.length) + ' registros cargados', 'var(--green)');
   } catch(err) {
     setSyncStatus('❌ Error al cargar: ' + err.message, 'var(--red)');
     console.error('syncFromSheets error:', err);
@@ -2395,7 +2412,7 @@ document.addEventListener('DOMContentLoaded', function() {
     <button class="modal-close" onclick="closeSheetsModal()">✕</button>
     <h3>🔗 Conectar Google Sheets</h3>
     <div style="background:rgba(168,255,62,.04);border:1px solid var(--line2);border-radius:4px;padding:14px 16px;margin-bottom:18px;font-family:var(--mono);font-size:11px;color:var(--text-dim);line-height:1.8">
-      Una vez conectado, todos los pilotos que usen la app van a compartir los mismos tiempos, notas, standings y condiciones de test en tiempo real.
+      Pegá la URL del Web App de Google Apps Script. Una vez guardada en este dispositivo, la app carga automáticamente los datos compartidos del equipo cada vez que la abrís.
     </div>
     <div class="form-group">
       <label>URL del Web App (Google Apps Script)</label>
