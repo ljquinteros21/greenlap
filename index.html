@@ -1,0 +1,2207 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GreenLap — Team Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;400;600;700;900&family=Barlow:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --green: #a8ff3e;
+    --green-dim: #6abf1f;
+    --green-glow: rgba(168,255,62,0.18);
+    --bg: #090c08;
+    --bg2: #0e130c;
+    --bg3: #141a11;
+    --bg4: #1a2116;
+    --line: rgba(168,255,62,0.12);
+    --line2: rgba(168,255,62,0.22);
+    --text: #d4e8c2;
+    --text-dim: #6b8555;
+    --red: #ff4444;
+    --yellow: #ffd93d;
+    --mono: 'Share Tech Mono', monospace;
+    --cond: 'Barlow Condensed', sans-serif;
+    --body: 'Barlow', sans-serif;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--body);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* SCANLINES overlay */
+  body::before {
+    content:'';
+    position:fixed; inset:0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+    pointer-events:none;
+    z-index:9999;
+  }
+
+  /* ── HEADER ── */
+  header {
+    display:flex; align-items:center; justify-content:space-between;
+    padding: 18px 32px;
+    border-bottom: 1px solid var(--line2);
+    background: var(--bg2);
+    position: sticky; top:0; z-index:100;
+    backdrop-filter: blur(8px);
+  }
+  .logo {
+    display:flex; align-items:center; gap:12px;
+  }
+  .logo-icon {
+    width:36px; height:36px;
+    background: var(--green);
+    clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+    display:flex; align-items:center; justify-content:center;
+    font-family: var(--mono); font-size:13px; color:#090c08; font-weight:bold;
+  }
+  .logo-text {
+    font-family: var(--cond); font-size:26px; font-weight:900; letter-spacing:3px;
+    color: var(--green); text-transform:uppercase;
+  }
+  .logo-sub {
+    font-family: var(--mono); font-size:10px; color: var(--text-dim); letter-spacing:2px;
+  }
+  .header-right {
+    display:flex; align-items:center; gap:24px;
+  }
+  .live-badge {
+    display:flex; align-items:center; gap:6px;
+    font-family:var(--mono); font-size:11px; color:var(--green); letter-spacing:2px;
+  }
+  .live-dot {
+    width:7px; height:7px; background:var(--green); border-radius:50%;
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%,100%{ opacity:1; box-shadow:0 0 0 0 var(--green-glow); }
+    50%{ opacity:.6; box-shadow:0 0 0 6px transparent; }
+  }
+  #clock {
+    font-family:var(--mono); font-size:13px; color:var(--text-dim); letter-spacing:1px;
+  }
+
+  /* ── NAV TABS ── */
+  nav {
+    display:flex; gap:0;
+    background: var(--bg2);
+    border-bottom: 1px solid var(--line);
+    padding: 0 32px;
+    overflow-x: auto;
+  }
+  nav button {
+    background:none; border:none; cursor:pointer;
+    font-family:var(--cond); font-size:13px; font-weight:600;
+    letter-spacing:2px; text-transform:uppercase;
+    color: var(--text-dim);
+    padding: 14px 20px;
+    border-bottom: 2px solid transparent;
+    transition: all .2s;
+    white-space:nowrap;
+  }
+  nav button:hover { color: var(--text); }
+  nav button.active {
+    color: var(--green);
+    border-bottom-color: var(--green);
+  }
+
+  /* ── MAIN ── */
+  main { padding: 28px 32px; max-width:1400px; margin:0 auto; }
+
+  .section { display:none; animation: fadeIn .3s ease; }
+  .section.active { display:block; }
+  @keyframes fadeIn { from{opacity:0; transform:translateY(8px)} to{opacity:1; transform:none} }
+
+  /* ── CARDS / GRID ── */
+  .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+  .grid-3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:20px; }
+  .grid-auto { display:grid; grid-template-columns:repeat(auto-fill, minmax(280px,1fr)); gap:20px; }
+
+  .card {
+    background: var(--bg3);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 20px 24px;
+    position:relative;
+    overflow:hidden;
+  }
+  .card::before {
+    content:'';
+    position:absolute; top:0; left:0; right:0; height:2px;
+    background: linear-gradient(90deg, transparent, var(--green), transparent);
+    opacity:.4;
+  }
+  .card-title {
+    font-family:var(--mono); font-size:10px; letter-spacing:3px;
+    color:var(--text-dim); text-transform:uppercase;
+    margin-bottom:14px; display:flex; align-items:center; gap:8px;
+  }
+  .card-title::after {
+    content:''; flex:1; height:1px; background:var(--line);
+  }
+
+  /* ── PRÓXIMA CARRERA ── */
+  .next-race-card {
+    grid-column: 1 / -1;
+    background: var(--bg3);
+    border: 1px solid var(--line2);
+    border-radius:4px;
+    padding:28px 32px;
+    display:grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap:32px;
+    align-items:center;
+    position:relative;
+    overflow:hidden;
+  }
+  .next-race-card::after {
+    content:'';
+    position:absolute; inset:0;
+    background: radial-gradient(ellipse at 50% 0%, var(--green-glow) 0%, transparent 70%);
+    pointer-events:none;
+  }
+  .race-info h2 {
+    font-family:var(--cond); font-size:36px; font-weight:900;
+    color:var(--green); letter-spacing:2px; text-transform:uppercase;
+    line-height:1;
+  }
+  .race-info .series-badge {
+    font-family:var(--mono); font-size:10px; letter-spacing:3px;
+    color:var(--text-dim); margin-bottom:8px;
+  }
+  .race-info .date-line {
+    font-family:var(--mono); font-size:13px; color:var(--text);
+    margin-top:8px;
+  }
+  .countdown-box {
+    text-align:center;
+  }
+  .countdown-grid {
+    display:flex; gap:12px; justify-content:center;
+  }
+  .cd-unit {
+    text-align:center;
+  }
+  .cd-num {
+    font-family:var(--mono); font-size:38px; color:var(--green);
+    line-height:1; display:block;
+    text-shadow: 0 0 20px var(--green);
+  }
+  .cd-label {
+    font-family:var(--mono); font-size:9px; letter-spacing:2px;
+    color:var(--text-dim); text-transform:uppercase;
+  }
+  .cd-sep { font-family:var(--mono); font-size:32px; color:var(--line2); padding-top:2px; }
+  .car-badge {
+    text-align:right;
+  }
+  .car-name {
+    font-family:var(--cond); font-size:22px; font-weight:700;
+    color:var(--text); letter-spacing:1px;
+  }
+  .car-label { font-family:var(--mono); font-size:10px; color:var(--text-dim); letter-spacing:2px; }
+
+  /* ── COUNTDOWN LABEL ── */
+  .cd-title { font-family:var(--mono); font-size:10px; letter-spacing:3px; color:var(--text-dim); margin-bottom:10px; }
+
+  /* ── CALENDARIO ── */
+  .race-list { display:flex; flex-direction:column; gap:8px; }
+  .race-item {
+    display:grid;
+    grid-template-columns: 60px 1fr auto auto;
+    align-items:center;
+    gap:16px;
+    padding:14px 18px;
+    background:var(--bg4);
+    border:1px solid var(--line);
+    border-radius:3px;
+    cursor:pointer;
+    transition:all .2s;
+    position:relative;
+  }
+  .race-item:hover { border-color:var(--line2); background:var(--bg3); }
+  .race-item.upcoming { border-left:3px solid var(--green); }
+  .race-item.done { opacity:.5; }
+  .race-item.active-race { border-left:3px solid var(--yellow); }
+  .race-num {
+    font-family:var(--mono); font-size:22px; color:var(--line2);
+    font-weight:bold; text-align:center;
+  }
+  .race-details h3 { font-family:var(--cond); font-size:18px; font-weight:700; letter-spacing:1px; }
+  .race-details span { font-family:var(--mono); font-size:10px; color:var(--text-dim); }
+  .race-status {
+    font-family:var(--mono); font-size:10px; letter-spacing:1px; padding:4px 10px;
+    border-radius:2px; text-transform:uppercase;
+  }
+  .status-upcoming { background:rgba(168,255,62,.1); color:var(--green); border:1px solid var(--green-dim); }
+  .status-done { background:rgba(107,133,85,.1); color:var(--text-dim); border:1px solid var(--line); }
+  .status-next { background:rgba(255,217,61,.12); color:var(--yellow); border:1px solid var(--yellow); }
+  .race-points {
+    font-family:var(--mono); font-size:20px; color:var(--text);
+    text-align:right; min-width:50px;
+  }
+  .race-points span { font-size:10px; color:var(--text-dim); display:block; }
+
+  /* ── PISTA / CIRCUIT INFO ── */
+  .track-hero {
+    background:var(--bg3); border:1px solid var(--line2);
+    border-radius:4px; padding:24px;
+    margin-bottom:20px;
+    display:grid; grid-template-columns:1fr 1fr; gap:24px;
+    align-items:start;
+  }
+  .track-stat-grid {
+    display:grid; grid-template-columns:1fr 1fr; gap:12px;
+    margin-top:12px;
+  }
+  .track-stat {
+    background:var(--bg4); border:1px solid var(--line); border-radius:3px;
+    padding:10px 14px;
+  }
+  .track-stat .val { font-family:var(--mono); font-size:18px; color:var(--green); }
+  .track-stat .lbl { font-family:var(--mono); font-size:9px; color:var(--text-dim); letter-spacing:2px; }
+
+  .ai-response {
+    font-family:var(--body); font-size:14px; line-height:1.7;
+    color:var(--text); white-space:pre-wrap;
+  }
+  .ai-response strong { color:var(--green); }
+
+  .tip-list { list-style:none; display:flex; flex-direction:column; gap:10px; }
+  .tip-list li {
+    display:flex; gap:12px; align-items:flex-start;
+    padding:12px 16px; background:var(--bg4); border:1px solid var(--line); border-radius:3px;
+    font-size:14px; line-height:1.5;
+  }
+  .tip-num {
+    font-family:var(--mono); font-size:12px; color:var(--green);
+    min-width:24px; margin-top:1px;
+  }
+
+  /* ── VIDEO ── */
+  .video-container {
+    position:relative; padding-bottom:56.25%; height:0;
+    border-radius:4px; overflow:hidden;
+    border:1px solid var(--line2);
+  }
+  .video-container iframe { position:absolute; inset:0; width:100%; height:100%; }
+  .video-placeholder {
+    position:absolute; inset:0;
+    background:var(--bg4);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:12px; cursor:pointer;
+  }
+  .play-btn {
+    width:64px; height:64px; border-radius:50%;
+    background:var(--green); display:flex; align-items:center; justify-content:center;
+    transition:transform .2s;
+  }
+  .play-btn:hover { transform:scale(1.1); }
+  .play-btn svg { fill:#090c08; width:28px; height:28px; margin-left:4px; }
+  .video-title { font-family:var(--mono); font-size:12px; color:var(--text-dim); text-align:center; padding:0 20px; }
+
+  /* ── NOTAS ── */
+  .notes-toolbar {
+    display:flex; gap:10px; margin-bottom:14px; flex-wrap:wrap;
+  }
+  .notes-toolbar button {
+    background:var(--bg4); border:1px solid var(--line); border-radius:3px;
+    color:var(--text); font-family:var(--mono); font-size:11px; letter-spacing:1px;
+    padding:6px 14px; cursor:pointer; transition:all .2s;
+  }
+  .notes-toolbar button:hover, .notes-toolbar button.active {
+    border-color:var(--green); color:var(--green);
+  }
+  .note-input {
+    width:100%; background:var(--bg4); border:1px solid var(--line);
+    border-radius:3px; padding:14px 16px;
+    color:var(--text); font-family:var(--body); font-size:14px;
+    resize:vertical; min-height:120px;
+    transition:border-color .2s;
+  }
+  .note-input:focus { outline:none; border-color:var(--line2); }
+  .note-meta {
+    font-family:var(--mono); font-size:10px; color:var(--text-dim);
+    margin-top:8px; display:flex; justify-content:space-between;
+  }
+  .notes-list { display:flex; flex-direction:column; gap:10px; margin-top:14px; }
+  .note-card {
+    background:var(--bg4); border:1px solid var(--line); border-radius:3px;
+    padding:14px 16px;
+    position:relative;
+  }
+  .note-card .note-header {
+    display:flex; justify-content:space-between; margin-bottom:8px;
+  }
+  .note-tag {
+    font-family:var(--mono); font-size:9px; letter-spacing:2px;
+    padding:2px 8px; border-radius:2px; text-transform:uppercase;
+  }
+  .tag-setup { background:rgba(168,255,62,.1); color:var(--green); border:1px solid var(--green-dim); }
+  .tag-race { background:rgba(255,77,77,.1); color:var(--red); border:1px solid var(--red); }
+  .tag-general { background:rgba(107,133,85,.1); color:var(--text-dim); border:1px solid var(--line); }
+  .tag-estrategia { background:rgba(255,217,61,.1); color:var(--yellow); border:1px solid var(--yellow); }
+  .note-delete {
+    background:none; border:none; cursor:pointer; color:var(--text-dim);
+    font-size:16px; line-height:1; transition:color .2s;
+  }
+  .note-delete:hover { color:var(--red); }
+  .note-content { font-size:14px; line-height:1.6; }
+  .note-date { font-family:var(--mono); font-size:9px; color:var(--text-dim); margin-top:6px; }
+
+  /* ── AI LOADING ── */
+  .ai-loading {
+    display:flex; align-items:center; gap:12px;
+    font-family:var(--mono); font-size:12px; color:var(--green);
+    padding:20px;
+  }
+  .spinner {
+    width:16px; height:16px; border:2px solid var(--line);
+    border-top-color:var(--green); border-radius:50%;
+    animation:spin .8s linear infinite;
+  }
+  @keyframes spin { to{transform:rotate(360deg)} }
+
+  /* ── BTN ── */
+  .btn {
+    background:transparent; border:1px solid var(--green);
+    color:var(--green); font-family:var(--mono); font-size:11px;
+    letter-spacing:2px; text-transform:uppercase;
+    padding:10px 20px; cursor:pointer; border-radius:3px;
+    transition:all .2s; display:inline-flex; align-items:center; gap:8px;
+  }
+  .btn:hover { background:var(--green); color:#090c08; }
+  .btn:disabled { opacity:.4; cursor:not-allowed; }
+  .btn-primary {
+    background:var(--green); color:#090c08;
+  }
+  .btn-primary:hover { background:var(--green-dim); }
+
+  /* ── STANDINGS ── */
+  .standings-table { width:100%; border-collapse:collapse; }
+  .standings-table th {
+    font-family:var(--mono); font-size:9px; letter-spacing:3px;
+    color:var(--text-dim); text-transform:uppercase;
+    text-align:left; padding:8px 12px;
+    border-bottom:1px solid var(--line);
+  }
+  .standings-table td {
+    padding:12px 12px; font-size:14px;
+    border-bottom:1px solid var(--line);
+    transition:background .2s;
+  }
+  .standings-table tr:hover td { background:var(--bg4); }
+  .standings-table .pos {
+    font-family:var(--mono); font-size:20px; color:var(--line2);
+    font-weight:bold; width:48px;
+  }
+  .standings-table .pos.top1 { color:var(--yellow); }
+  .standings-table .pos.top2 { color:#c0c0c0; }
+  .standings-table .pos.top3 { color:#cd7f32; }
+  .standings-table .pts {
+    font-family:var(--mono); font-size:18px; color:var(--green); text-align:right;
+  }
+  .driver-name { font-family:var(--cond); font-size:17px; font-weight:700; letter-spacing:1px; }
+  .driver-team { font-family:var(--mono); font-size:10px; color:var(--text-dim); }
+  .gap-col { font-family:var(--mono); font-size:12px; color:var(--text-dim); text-align:right; }
+
+  /* ── SELECTOR DE PISTA ── */
+  .track-selector {
+    display:flex; gap:10px; margin-bottom:20px; flex-wrap:wrap; align-items:center;
+  }
+  .track-selector select, .track-selector input {
+    background:var(--bg4); border:1px solid var(--line);
+    color:var(--text); font-family:var(--mono); font-size:12px;
+    padding:8px 14px; border-radius:3px; outline:none;
+    transition:border-color .2s;
+  }
+  .track-selector select:focus, .track-selector input:focus { border-color:var(--green); }
+  .track-selector select option { background:var(--bg3); }
+
+  /* ── MODAL EDITOR CARRERA ── */
+  .modal-overlay {
+    position:fixed; inset:0; background:rgba(0,0,0,.8);
+    z-index:200; display:none; align-items:center; justify-content:center;
+    backdrop-filter:blur(4px);
+  }
+  .modal-overlay.open { display:flex; }
+  .modal {
+    background:var(--bg3); border:1px solid var(--line2);
+    border-radius:6px; padding:28px 32px;
+    width:560px; max-width:95vw; max-height:90vh; overflow-y:auto;
+    position:relative;
+  }
+  .modal h3 { font-family:var(--cond); font-size:22px; font-weight:700; margin-bottom:20px; letter-spacing:1px; }
+  .modal-close {
+    position:absolute; top:16px; right:16px;
+    background:none; border:none; color:var(--text-dim); font-size:20px;
+    cursor:pointer; transition:color .2s;
+  }
+  .modal-close:hover { color:var(--red); }
+  .form-group { margin-bottom:16px; }
+  .form-group label { display:block; font-family:var(--mono); font-size:10px; letter-spacing:2px; color:var(--text-dim); margin-bottom:6px; }
+  .form-group input, .form-group select, .form-group textarea {
+    width:100%; background:var(--bg4); border:1px solid var(--line);
+    color:var(--text); font-family:var(--body); font-size:14px;
+    padding:10px 14px; border-radius:3px; outline:none;
+    transition:border-color .2s;
+  }
+  .form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color:var(--green); }
+  .form-group select option { background:var(--bg3); }
+  .form-row { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+
+  /* ── SCROLLBAR ── */
+  ::-webkit-scrollbar { width:6px; height:6px; }
+  ::-webkit-scrollbar-track { background:var(--bg2); }
+  ::-webkit-scrollbar-thumb { background:var(--line2); border-radius:3px; }
+  ::-webkit-scrollbar-thumb:hover { background:var(--green-dim); }
+
+  /* ── TIEMPOS DE PILOTOS ── */
+  .pilot-tabs { display:flex; gap:0; margin-bottom:24px; border-bottom:1px solid var(--line); overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; } .pilot-tabs::-webkit-scrollbar{display:none;}
+  .pilot-tab {
+    background:none; border:none; cursor:pointer;
+    font-family:var(--cond); font-size:14px; font-weight:700;
+    letter-spacing:2px; text-transform:uppercase;
+    color:var(--text-dim); padding:12px 22px;
+    border-bottom:2px solid transparent; transition:all .2s;
+    display:flex; align-items:center; gap:8px; white-space:nowrap; flex-shrink:0;
+  }
+  .pilot-tab:hover { color:var(--text); }
+  .pilot-tab.active { color:var(--green); border-bottom-color:var(--green); }
+  .pilot-avatar {
+    width:28px; height:28px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    font-family:var(--mono); font-size:11px; font-weight:bold;
+    background:var(--bg4); border:1px solid var(--line2);
+    color:var(--green); flex-shrink:0;
+  }
+
+  /* BRAKE SLIDER */
+  .brake-widget {
+    background:var(--bg4); border:1px solid var(--line); border-radius:4px;
+    padding:20px 24px; margin-bottom:20px;
+  }
+  .brake-bar-container {
+    position:relative; height:48px; border-radius:4px; overflow:hidden;
+    border:1px solid var(--line2); margin:16px 0; cursor:ew-resize;
+    user-select:none;
+  }
+  .brake-bar-front {
+    position:absolute; left:0; top:0; height:100%;
+    background:linear-gradient(90deg,rgba(168,255,62,.7),rgba(168,255,62,.4));
+    transition:width .05s; display:flex; align-items:center; justify-content:center;
+    font-family:var(--mono); font-size:18px; font-weight:bold; color:#090c08;
+  }
+  .brake-bar-rear {
+    position:absolute; right:0; top:0; height:100%;
+    background:linear-gradient(90deg,rgba(255,100,100,.3),rgba(255,100,100,.6));
+    transition:width .05s; display:flex; align-items:center; justify-content:center;
+    font-family:var(--mono); font-size:18px; font-weight:bold; color:#ffaaaa;
+  }
+  .brake-divider {
+    position:absolute; top:0; height:100%; width:3px;
+    background:var(--bg2); transform:translateX(-50%);
+    transition:left .05s;
+  }
+  .brake-labels { display:flex; justify-content:space-between; }
+  .brake-label { font-family:var(--mono); font-size:10px; color:var(--text-dim); letter-spacing:2px; }
+
+  /* LAP RECORDS TABLE */
+  .lap-table { width:100%; border-collapse:collapse; }
+  .lap-table th {
+    font-family:var(--mono); font-size:9px; letter-spacing:3px;
+    color:var(--text-dim); text-transform:uppercase;
+    text-align:left; padding:8px 12px; border-bottom:1px solid var(--line);
+  }
+  .lap-table td {
+    padding:11px 12px; font-size:13px; border-bottom:1px solid var(--line);
+    transition:background .2s;
+  }
+  .lap-table tr:hover td { background:var(--bg4); }
+  .lap-time {
+    font-family:var(--mono); font-size:17px; color:var(--green);
+    letter-spacing:1px;
+  }
+  .lap-time.best { color:var(--yellow); text-shadow:0 0 12px rgba(255,217,61,.4); }
+  .brake-pill {
+    display:inline-flex; align-items:center; gap:0;
+    border-radius:3px; overflow:hidden; height:22px; font-family:var(--mono);
+    font-size:10px; border:1px solid var(--line);
+  }
+  .brake-pill-f { background:rgba(168,255,62,.2); color:var(--green); padding:0 8px; }
+  .brake-pill-r { background:rgba(255,100,100,.2); color:#ff9999; padding:0 8px; }
+
+  /* TEST CONDITIONS */
+  .condition-block {
+    background:var(--bg3); border:1px solid var(--line);
+    border-radius:4px; padding:22px 24px; margin-bottom:16px;
+    position:relative;
+  }
+  .condition-block .cond-header {
+    display:flex; justify-content:space-between; align-items:center;
+    margin-bottom:16px;
+  }
+  .condition-block h3 {
+    font-family:var(--cond); font-size:20px; font-weight:700;
+    letter-spacing:1px;
+  }
+  .cond-badge {
+    font-family:var(--mono); font-size:9px; letter-spacing:2px;
+    padding:3px 10px; border-radius:2px; text-transform:uppercase;
+    background:rgba(168,255,62,.1); color:var(--green); border:1px solid var(--green-dim);
+  }
+  .cond-grid {
+    display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:12px;
+  }
+  .cond-item {
+    background:var(--bg4); border:1px solid var(--line); border-radius:3px;
+    padding:10px 14px;
+  }
+  .cond-val { font-family:var(--mono); font-size:17px; color:var(--green); }
+  .cond-lbl { font-family:var(--mono); font-size:9px; color:var(--text-dim); letter-spacing:2px; margin-top:2px; }
+  .sky-icon { font-size:22px; margin-bottom:4px; }
+
+  /* Sky states */
+  .sky-despejado { color:#ffd93d; }
+  .sky-parcial { color:#aabbcc; }
+  .sky-cubierto { color:#778899; }
+
+  /* form range */
+  input[type=range] {
+    -webkit-appearance:none; width:100%; height:4px;
+    background:var(--line); border-radius:2px; outline:none;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance:none; width:16px; height:16px;
+    border-radius:50%; background:var(--green);
+    cursor:pointer; border:2px solid var(--bg2);
+    box-shadow:0 0 8px var(--green-glow);
+  }
+  .range-row { display:flex; align-items:center; gap:10px; }
+  .range-val { font-family:var(--mono); font-size:13px; color:var(--green); min-width:44px; text-align:right; }
+
+  /* ── RESPONSIVE ── */
+  @media(max-width:768px) {
+    header { padding:14px 16px; }
+    main { padding:16px; }
+    nav { padding:0 16px; }
+    .grid-2, .grid-3 { grid-template-columns:1fr; }
+    .next-race-card { grid-template-columns:1fr; text-align:center; }
+    .car-badge { text-align:center; }
+    .track-hero { grid-template-columns:1fr; }
+  }
+
+  /* Section title */
+  .section-header {
+    display:flex; justify-content:space-between; align-items:center;
+    margin-bottom:22px;
+  }
+  .section-title {
+    font-family:var(--cond); font-size:28px; font-weight:900;
+    letter-spacing:3px; text-transform:uppercase;
+  }
+  .section-sub {
+    font-family:var(--mono); font-size:10px; color:var(--text-dim); letter-spacing:2px;
+    margin-top:2px;
+  }
+
+  /* Divider */
+  .divider { height:1px; background:var(--line); margin:20px 0; }
+
+  /* Pill */
+  .pill {
+    display:inline-block; font-family:var(--mono); font-size:9px; letter-spacing:2px;
+    padding:3px 10px; border-radius:2px; text-transform:uppercase;
+    background:var(--green-glow); color:var(--green); border:1px solid var(--green-dim);
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">GL</div>
+    <div>
+      <div class="logo-text">GreenLap</div>
+      <div class="logo-sub">TEAM DASHBOARD · TOURING CAR SRL</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="live-badge"><div class="live-dot"></div>ONLINE</div>
+    <div id="clock">--:--:--</div>
+  </div>
+</header>
+
+<!-- NAV -->
+<nav>
+  <button class="active" onclick="showSection('inicio')">🏠 Inicio</button>
+  <button onclick="showSection('calendario')">📅 Calendario</button>
+  <button onclick="showSection('pista')">🗺️ Info de Pista</button>
+  <button onclick="showSection('standings')">🏆 Standings</button>
+  <button onclick="showSection('tiempos')">⏱️ Tiempos de Pilotos</button>
+  <button onclick="showSection('test')">🌡️ Condiciones de Test</button>
+  <button onclick="showSection('notas')">📝 Notas de Equipo</button>
+</nav>
+
+<main>
+
+<!-- ══════════════ INICIO ══════════════ -->
+<div id="inicio" class="section active">
+  <div class="section-header">
+    <div>
+      <div class="section-title">Overview</div>
+      <div class="section-sub">TEMPORADA 2026 · TOURING CAR SIMRACER LEAGUE</div>
+    </div>
+    <span class="pill">Fecha 1 de 16</span>
+  </div>
+
+  <!-- PRÓXIMA CARRERA -->
+  <div class="next-race-card" id="nextRaceCard">
+    <div class="race-info">
+      <div class="series-badge">PRÓXIMA CARRERA · SERIE MECANO</div>
+      <h2 id="nextTrackName">Cargar Calendario</h2>
+      <div class="date-line" id="nextDate">Andá a Calendario → Agregar Carrera</div>
+    </div>
+    <div class="countdown-box">
+      <div class="cd-title">FALTAN</div>
+      <div class="countdown-grid">
+        <div class="cd-unit"><span class="cd-num" id="cd-d">--</span><span class="cd-label">días</span></div>
+        <div class="cd-sep">:</div>
+        <div class="cd-unit"><span class="cd-num" id="cd-h">--</span><span class="cd-label">hrs</span></div>
+        <div class="cd-sep">:</div>
+        <div class="cd-unit"><span class="cd-num" id="cd-m">--</span><span class="cd-label">min</span></div>
+      </div>
+    </div>
+    <div class="car-badge">
+      <div class="car-label">AUTO</div>
+      <div class="car-name" id="nextCar">—</div>
+    </div>
+  </div>
+
+  <div style="height:20px"></div>
+
+  <!-- STATS RÁPIDOS -->
+  <div class="grid-3" style="margin-bottom:20px">
+    <div class="card">
+      <div class="card-title">Carreras disputadas</div>
+      <div style="font-family:var(--mono); font-size:42px; color:var(--green)" id="statRaces">0</div>
+      <div style="font-family:var(--mono); font-size:11px; color:var(--text-dim)">de <span id="statTotal">0</span> programadas</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Mejor resultado</div>
+      <div style="font-family:var(--mono); font-size:42px; color:var(--green)" id="statBest">—</div>
+      <div style="font-family:var(--mono); font-size:11px; color:var(--text-dim)" id="statBestTrack">—</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Notas del equipo</div>
+      <div style="font-family:var(--mono); font-size:42px; color:var(--green)" id="statNotes">0</div>
+      <div style="font-family:var(--mono); font-size:11px; color:var(--text-dim)">entradas guardadas</div>
+    </div>
+  </div>
+
+  <!-- ÚLTIMAS CARRERAS -->
+  <div class="card">
+    <div class="card-title">Últimas carreras</div>
+    <div id="recentRaces" style="font-family:var(--mono); font-size:12px; color:var(--text-dim); padding:10px 0">
+      No hay carreras registradas aún. Cargá el calendario para empezar.
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ CALENDARIO ══════════════ -->
+<div id="calendario" class="section">
+  <div class="section-header">
+    <div>
+      <div class="section-title">Calendario</div>
+      <div class="section-sub">GESTIÓN DE FECHAS · SERIE MECANO</div>
+    </div>
+    <button class="btn btn-primary" onclick="openModal()">+ Agregar Fecha</button>
+  </div>
+  <div class="race-list" id="raceList">
+    <div style="font-family:var(--mono); font-size:12px; color:var(--text-dim); padding:20px; text-align:center">
+      No hay fechas cargadas. Usá el botón "Agregar Fecha" para empezar.
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ PISTA ══════════════ -->
+<div id="pista" class="section">
+  <div class="section-header">
+    <div>
+      <div class="section-title">Info de Pista</div>
+      <div class="section-sub">BASE DE DATOS LOCAL · CONSEJOS · VIDEO</div>
+    </div>
+  </div>
+
+  <div class="track-selector">
+    <select id="trackSelect" onchange="onTrackChange()">
+      <option value="">— Seleccioná una pista —</option>
+    </select>
+    <input type="text" id="trackManual" placeholder="O escribí el nombre del circuito..." style="flex:1; min-width:200px">
+    <select id="carSelect">
+      <option value="">— Auto —</option>
+      <option value="Audi RS3 LMS Gen2 TCR">Audi RS3 LMS Gen2 TCR</option>
+      <option value="Hyundai Elantra N TCR">Hyundai Elantra N TCR</option>
+      <option value="Honda Civic Type R TCR">Honda Civic Type R TCR</option>
+      <option value="Hyundai Veloster N TCR">Hyundai Veloster N TCR</option>
+    </select>
+    <button class="btn" id="btnAnalysis" onclick="getTrackAnalysis()">📋 Ver Info de Pista</button>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:20px">
+    <!-- VIDEO -->
+    <div class="card">
+      <div class="card-title">Vuelta rápida de referencia</div>
+      <div id="videoContainer">
+        <div class="video-placeholder" style="height:220px; display:flex">
+          <div style="font-family:var(--mono); font-size:12px; color:var(--text-dim); text-align:center">
+            Seleccioná una pista y auto,<br>luego hacé clic en "Analizar con IA"
+          </div>
+        </div>
+      </div>
+      <div id="videoLink" style="margin-top:10px; font-family:var(--mono); font-size:11px; color:var(--text-dim)"></div>
+    </div>
+
+    <!-- DATOS DE PISTA -->
+    <div class="card">
+      <div class="card-title">Datos del circuito</div>
+      <div id="trackData">
+        <div style="font-family:var(--mono); font-size:12px; color:var(--text-dim); padding:20px 0; text-align:center">
+          Esperando análisis...
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONSEJOS IA -->
+  <div class="card" style="margin-bottom:20px">
+    <div class="card-title">Consejos de conducción · IA</div>
+    <div id="drivingTips">
+      <div style="font-family:var(--mono); font-size:12px; color:var(--text-dim); padding:10px 0; text-align:center">
+        Esperando análisis...
+      </div>
+    </div>
+  </div>
+
+  <!-- CONSIDERACIONES DE SETUP -->
+  <div class="card">
+    <div class="card-title">Consideraciones de setup</div>
+    <div id="setupTips">
+      <div style="font-family:var(--mono); font-size:12px; color:var(--text-dim); padding:10px 0; text-align:center">
+        Esperando análisis...
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ STANDINGS ══════════════ -->
+<div id="standings" class="section">
+  <div class="section-header">
+    <div>
+      <div class="section-title">Standings</div>
+      <div class="section-sub">CAMPEONATO · SERIE MECANO</div>
+    </div>
+    <button class="btn" onclick="openStandingsModal()">✏️ Editar</button>
+  </div>
+  <div class="card">
+    <div class="card-title">Clasificación general</div>
+    <table class="standings-table">
+      <thead>
+        <tr>
+          <th>POS</th>
+          <th>PILOTO</th>
+          <th>EQUIPO</th>
+          <th style="text-align:right">DIFERENCIA</th>
+          <th style="text-align:right">PTS</th>
+        </tr>
+      </thead>
+      <tbody id="standingsBody">
+        <tr><td colspan="5" style="text-align:center; padding:24px; font-family:var(--mono); font-size:12px; color:var(--text-dim)">Cargá los resultados desde la sección Calendario</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ══════════════ NOTAS ══════════════ -->
+<div id="notas" class="section">
+  <div class="section-header">
+    <div>
+      <div class="section-title">Notas de Equipo</div>
+      <div class="section-sub">SETUP · ESTRATEGIA · CARRERA</div>
+    </div>
+  </div>
+  <div class="card" style="margin-bottom:20px">
+    <div class="card-title">Nueva nota</div>
+    <div class="notes-toolbar">
+      <button id="tag-general" class="active" onclick="setTag('general')">General</button>
+      <button id="tag-setup" onclick="setTag('setup')">Setup</button>
+      <button id="tag-race" onclick="setTag('race')">Carrera</button>
+      <button id="tag-estrategia" onclick="setTag('estrategia')">Estrategia</button>
+    </div>
+    <textarea class="note-input" id="noteText" placeholder="Escribí acá tu nota... (estrategia, ajustes de setup, observaciones de carrera)"></textarea>
+    <div class="note-meta">
+      <span id="noteTimestamp">—</span>
+      <button class="btn btn-primary" style="padding:6px 16px; font-size:10px" onclick="saveNote()">💾 Guardar</button>
+    </div>
+  </div>
+
+  <div id="notesList" class="notes-list"></div>
+</div>
+
+<!-- ══════════════ TIEMPOS DE PILOTOS ══════════════ -->
+<div id="tiempos" class="section">
+  <div class="section-header">
+    <div>
+      <div class="section-title">Tiempos de Pilotos</div>
+      <div class="section-sub">MEJORES VUELTAS · DISTRIBUCIÓN DE FRENADA · PLANTILLAS</div>
+    </div>
+    <button class="btn btn-primary" onclick="openLapModal()">+ Registrar Vuelta</button>
+  </div>
+
+  <!-- PILOT TABS -->
+  <div class="pilot-tabs" id="pilotTabs"></div>
+
+  <!-- LAP HISTORY -->
+  <div class="card" style="margin-bottom:20px">
+    <div class="card-title" id="lapTableTitle">Historial de vueltas</div>
+    <div id="lapTableContainer">
+      <div style="font-family:var(--mono);font-size:12px;color:var(--text-dim);padding:20px;text-align:center">
+        Seleccioná un piloto y registrá vueltas con el botón "Registrar Vuelta".
+      </div>
+    </div>
+  </div>
+
+  <!-- BEST BY TRACK summary -->
+  <div class="card">
+    <div class="card-title">Mejores tiempos por pista · Comparativa del equipo</div>
+    <div id="bestByTrack">
+      <div style="font-family:var(--mono);font-size:12px;color:var(--text-dim);padding:20px;text-align:center">
+        Sin datos aún.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ CONDICIONES DE TEST ══════════════ -->
+<div id="test" class="section">
+  <div class="section-header">
+    <div>
+      <div class="section-title">Condiciones de Test</div>
+      <div class="section-sub">REFERENCIA OFICIAL DEL EQUIPO · PRÁCTICA EN IRACING</div>
+    </div>
+    <button class="btn btn-primary" onclick="openTestModal()">+ Nueva Condición</button>
+  </div>
+
+  <div style="background:rgba(168,255,62,.04);border:1px solid var(--line2);border-radius:4px;padding:14px 18px;margin-bottom:22px;font-family:var(--mono);font-size:11px;color:var(--text-dim);line-height:1.6">
+    ⚡ Estas condiciones son cargadas por el jefe del equipo. Todos los pilotos deben replicar exactamente estos parámetros en iRacing al hacer sesiones de práctica para que los tiempos sean comparables.
+  </div>
+
+  <div id="testConditionsList">
+    <div style="font-family:var(--mono);font-size:12px;color:var(--text-dim);padding:20px;text-align:center">
+      No hay condiciones de test cargadas. Usá el botón "Nueva Condición" para crear la primera.
+    </div>
+  </div>
+</div>
+
+</main>
+
+<!-- MODAL AGREGAR CARRERA -->
+<div class="modal-overlay" id="raceModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <h3>Agregar Fecha al Calendario</h3>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Número de fecha</label>
+        <input type="number" id="f-num" min="1" max="30" value="1">
+      </div>
+      <div class="form-group">
+        <label>Serie / Campeonato</label>
+        <select id="f-series">
+          <option>Serie Mecano</option>
+          <option>Copa Yomel</option>
+          <option>Otro</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Circuito</label>
+      <input type="text" id="f-track" placeholder="ej: Silverstone, Spa-Francorchamps...">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Fecha</label>
+        <input type="date" id="f-date">
+      </div>
+      <div class="form-group">
+        <label>Hora (Argentina)</label>
+        <input type="time" id="f-time" value="21:00">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Auto</label>
+      <select id="f-car">
+        <option value="Audi RS3 LMS Gen2 TCR">Audi RS3 LMS Gen2 TCR</option>
+        <option value="Hyundai Elantra N TCR">Hyundai Elantra N TCR</option>
+        <option value="Honda Civic Type R TCR">Honda Civic Type R TCR</option>
+        <option value="Hyundai Veloster N TCR">Hyundai Veloster N TCR</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Posición final (si ya se corrió)</label>
+        <input type="number" id="f-pos" min="1" max="50" placeholder="ej: 3">
+      </div>
+      <div class="form-group">
+        <label>Puntos obtenidos</label>
+        <input type="number" id="f-pts" min="0" placeholder="ej: 18">
+      </div>
+    </div>
+    <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:8px">
+      <button class="btn" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="addRace()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL STANDINGS -->
+<div class="modal-overlay" id="standingsModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeStandingsModal()">✕</button>
+    <h3>Editar Standings</h3>
+    <div id="standingsEditor"></div>
+    <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:16px">
+      <button class="btn btn-primary" onclick="addDriverRow()">+ Piloto</button>
+      <button class="btn" onclick="saveStandings()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL LAP RECORD -->
+<div class="modal-overlay" id="lapModal">
+  <div class="modal" style="width:580px">
+    <button class="modal-close" onclick="closeLapModal()">✕</button>
+    <h3>Registrar Vuelta</h3>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Piloto</label>
+        <select id="l-pilot">
+          <option value="Carlos Lambardi">Carlos Lambardi</option>
+          <option value="Ismael Melo">Ismael Melo</option>
+          <option value="Giancarlo Cattaneo">Giancarlo Cattaneo</option>
+          <option value="Luis Quinteros">Luis Quinteros</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Pista</label>
+        <select id="l-track"></select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Auto</label>
+        <select id="l-car">
+          <option value="Audi RS3 LMS Gen2 TCR">Audi RS3 LMS Gen2 TCR</option>
+          <option value="Hyundai Elantra N TCR">Hyundai Elantra N TCR</option>
+          <option value="Honda Civic Type R TCR">Honda Civic Type R TCR</option>
+          <option value="Hyundai Veloster N TCR">Hyundai Veloster N TCR</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Tiempo (m:ss.mmm)</label>
+        <input type="text" id="l-time" placeholder="ej: 1:42.341">
+      </div>
+    </div>
+
+    <!-- BRAKE BIAS WIDGET -->
+    <div class="form-group">
+      <label>Distribución de frenada</label>
+      <div class="brake-widget" style="padding:16px">
+        <div class="brake-labels">
+          <span class="brake-label">◀ DELANTERA</span>
+          <span class="brake-label">TRASERA ▶</span>
+        </div>
+        <div class="brake-bar-container" id="brakeDragger">
+          <div class="brake-bar-front" id="brakeBarFront"></div>
+          <div class="brake-bar-rear" id="brakeBarRear"></div>
+          <div class="brake-divider" id="brakeDivider"></div>
+        </div>
+        <div style="text-align:center; font-family:var(--mono); font-size:13px; color:var(--text-dim)">
+          Delantera: <span id="brakeValFront" style="color:var(--green);font-size:16px">58%</span>
+          &nbsp;·&nbsp;
+          Trasera: <span id="brakeValRear" style="color:#ff9999;font-size:16px">42%</span>
+        </div>
+        <input type="hidden" id="l-brake" value="58">
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Notas de esta vuelta (opcional)</label>
+      <textarea id="l-notes" rows="2" style="width:100%;background:var(--bg4);border:1px solid var(--line);border-radius:3px;padding:10px 14px;color:var(--text);font-family:var(--body);font-size:14px;resize:vertical;outline:none" placeholder="ej: pista con goma, setup de lluvia, mejor sector 2..."></textarea>
+    </div>
+
+    <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:8px">
+      <button class="btn" onclick="closeLapModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveLap()">💾 Guardar Vuelta</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL TEST CONDITIONS -->
+<div class="modal-overlay" id="testModal">
+  <div class="modal" style="width:620px">
+    <button class="modal-close" onclick="closeTestModal()">✕</button>
+    <h3>Nueva Condición de Test</h3>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Pista</label>
+        <select id="tc-track"></select>
+      </div>
+      <div class="form-group">
+        <label>Auto de referencia</label>
+        <select id="tc-car">
+          <option value="Audi RS3 LMS Gen2 TCR">Audi RS3 LMS Gen2 TCR</option>
+          <option value="Hyundai Elantra N TCR">Hyundai Elantra N TCR</option>
+          <option value="Honda Civic Type R TCR">Honda Civic Type R TCR</option>
+          <option value="Hyundai Veloster N TCR">Hyundai Veloster N TCR</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>Hora del día</label>
+        <select id="tc-time">
+          <option value="🌅 Mañana (08:00–12:00)">🌅 Mañana (08:00–12:00)</option>
+          <option value="☀️ Mediodía (12:00–15:00)">☀️ Mediodía (12:00–15:00)</option>
+          <option value="🌇 Tarde (15:00–19:00)">🌇 Tarde (15:00–19:00)</option>
+          <option value="🌆 Atardecer (19:00–21:00)">🌆 Atardecer (19:00–21:00)</option>
+          <option value="🌙 Noche (21:00–00:00)">🌙 Noche (21:00–00:00)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Estado del cielo</label>
+        <select id="tc-sky">
+          <option value="☀️ Despejado">☀️ Despejado</option>
+          <option value="⛅ Parcialmente nublado">⛅ Parcialmente nublado</option>
+          <option value="☁️ Cubierto">☁️ Cubierto</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>Precipitación</label>
+        <select id="tc-rain">
+          <option value="🚫 Sin lluvia">🚫 Sin lluvia</option>
+          <option value="🌦️ Lluvia leve">🌦️ Lluvia leve</option>
+          <option value="🌧️ Lluvia moderada">🌧️ Lluvia moderada</option>
+          <option value="⛈️ Lluvia fuerte">⛈️ Lluvia fuerte</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Versión del setup base</label>
+        <input type="text" id="tc-setup" placeholder="ej: v3.2 / base_silverstone_wet">
+      </div>
+    </div>
+
+    <!-- Temp ambiente -->
+    <div class="form-group">
+      <label>Temperatura ambiente: <span id="tc-ambVal" style="color:var(--green)">22°C</span></label>
+      <div class="range-row">
+        <span style="font-family:var(--mono);font-size:10px;color:var(--text-dim)">0°C</span>
+        <input type="range" id="tc-amb" min="0" max="50" value="22" oninput="document.getElementById('tc-ambVal').textContent=this.value+'°C'">
+        <span style="font-family:var(--mono);font-size:10px;color:var(--text-dim)">50°C</span>
+      </div>
+    </div>
+
+    <!-- Temp pista -->
+    <div class="form-group">
+      <label>Temperatura de pista: <span id="tc-trackTVal" style="color:var(--green)">30°C</span></label>
+      <div class="range-row">
+        <span style="font-family:var(--mono);font-size:10px;color:var(--text-dim)">0°C</span>
+        <input type="range" id="tc-trackT" min="0" max="70" value="30" oninput="document.getElementById('tc-trackTVal').textContent=this.value+'°C'">
+        <span style="font-family:var(--mono);font-size:10px;color:var(--text-dim)">70°C</span>
+      </div>
+    </div>
+
+    <!-- Humedad -->
+    <div class="form-group">
+      <label>Humedad: <span id="tc-humVal" style="color:var(--green)">50%</span></label>
+      <div class="range-row">
+        <span style="font-family:var(--mono);font-size:10px;color:var(--text-dim)">0%</span>
+        <input type="range" id="tc-hum" min="0" max="100" value="50" oninput="document.getElementById('tc-humVal').textContent=this.value+'%'">
+        <span style="font-family:var(--mono);font-size:10px;color:var(--text-dim)">100%</span>
+      </div>
+    </div>
+
+    <!-- Uso de pista -->
+    <div class="form-group">
+      <label>Porcentaje de uso de pista (rubber): <span id="tc-rubberVal" style="color:var(--green)">50%</span></label>
+      <div class="range-row">
+        <span style="font-family:var(--mono);font-size:10px;color:var(--text-dim)">0% (verde)</span>
+        <input type="range" id="tc-rubber" min="0" max="100" value="50" oninput="document.getElementById('tc-rubberVal').textContent=this.value+'%'">
+        <span style="font-family:var(--mono);font-size:10px;color:var(--text-dim)">100% (goma)</span>
+      </div>
+    </div>
+
+    <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:8px">
+      <button class="btn" onclick="closeTestModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveTestCondition()">💾 Guardar Condición</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════════
+let state = {
+  races: [],
+  notes: [],
+  standings: [],
+  laps: [],          // { id, pilot, track, car, time, brakeF, notes, date }
+  testConditions: [], // { id, track, car, time, sky, rain, setup, amb, trackT, hum, rubber, date }
+  currentTag: 'general',
+  currentPilot: 'Carlos Lambardi'
+};
+
+// Load from localStorage
+function loadState() {
+  try {
+    const saved = localStorage.getItem('greenlap_v1');
+    if(saved) {
+      const parsed = JSON.parse(saved);
+      state = {
+        races: parsed.races || [],
+        notes: parsed.notes || [],
+        standings: parsed.standings || [],
+        laps: parsed.laps || [],
+        testConditions: parsed.testConditions || [],
+        currentTag: parsed.currentTag || 'general',
+        currentPilot: parsed.currentPilot || 'Carlos Lambardi'
+      };
+    }
+  } catch(e) { console.warn('Error loading state', e); }
+}
+function saveState() {
+  localStorage.setItem('greenlap_v1', JSON.stringify(state));
+}
+loadState();
+
+// ══════════════════════════════════════════
+//  CLOCK
+// ══════════════════════════════════════════
+function updateClock() {
+  const now = new Date();
+  const t = now.toLocaleTimeString('es-AR', {hour12:false});
+  document.getElementById('clock').textContent = t;
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ══════════════════════════════════════════
+//  NAV
+// ══════════════════════════════════════════
+function showSection(id) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  event.target.classList.add('active');
+  if(id === 'inicio') renderInicio();
+  if(id === 'calendario') renderCalendario();
+  if(id === 'standings') renderStandings();
+  if(id === 'notas') renderNotas();
+  if(id === 'pista') renderTrackOptions();
+  if(id === 'tiempos') { renderPilotTabs(); renderLapTable(); }
+  if(id === 'test') { renderTestConditions(); }
+}
+
+// ══════════════════════════════════════════
+//  CALENDARIO
+// ══════════════════════════════════════════
+function openModal() {
+  document.getElementById('raceModal').classList.add('open');
+  document.getElementById('f-date').value = new Date().toISOString().split('T')[0];
+}
+function closeModal() {
+  document.getElementById('raceModal').classList.remove('open');
+}
+function addRace() {
+  const race = {
+    id: Date.now(),
+    num: parseInt(document.getElementById('f-num').value),
+    series: document.getElementById('f-series').value,
+    track: document.getElementById('f-track').value || 'Sin nombre',
+    date: document.getElementById('f-date').value,
+    time: document.getElementById('f-time').value,
+    car: document.getElementById('f-car').value,
+    pos: document.getElementById('f-pos').value ? parseInt(document.getElementById('f-pos').value) : null,
+    pts: document.getElementById('f-pts').value ? parseInt(document.getElementById('f-pts').value) : null,
+  };
+  state.races.push(race);
+  state.races.sort((a,b) => new Date(a.date+' '+a.time) - new Date(b.date+' '+b.time));
+  saveState();
+  closeModal();
+  renderCalendario();
+  renderInicio();
+  renderTrackOptions();
+}
+function deleteRace(id) {
+  state.races = state.races.filter(r => r.id !== id);
+  saveState();
+  renderCalendario();
+  renderInicio();
+}
+
+function renderCalendario() {
+  const el = document.getElementById('raceList');
+  if(!state.races.length) {
+    el.innerHTML = `<div style="font-family:var(--mono); font-size:12px; color:var(--text-dim); padding:20px; text-align:center">No hay fechas cargadas. Usá el botón "Agregar Fecha" para empezar.</div>`;
+    return;
+  }
+  const now = new Date();
+  let html = '';
+  let shownRegular = false, shownElim = false;
+
+  state.races.forEach(r => {
+    const raceDate = new Date(r.date + 'T' + r.time);
+    const done = r.pos !== null || raceDate < now;
+    const isNext = !done && state.races.filter(x=>!x.pos && new Date(x.date+'T'+x.time)>now)[0]?.id === r.id;
+    const cls = done ? 'done' : (isNext ? 'active-race' : 'upcoming');
+    const statusLabel = done ? 'Disputada' : (isNext ? 'Próxima' : 'Pendiente');
+    const statusCls = done ? 'status-done' : (isNext ? 'status-next' : 'status-upcoming');
+    const dateStr = new Date(r.date+'T'+r.time).toLocaleDateString('es-AR',{day:'numeric',month:'short',year:'numeric'});
+    const stageBadge = r.stage==='eliminatoria'
+      ? `<span style="font-family:var(--mono);font-size:9px;letter-spacing:1px;padding:2px 8px;border-radius:2px;background:rgba(255,77,77,.1);color:#ff8888;border:1px solid rgba(255,77,77,.3);text-transform:uppercase">ELIM</span>`
+      : '';
+
+    if(r.stage==='regular' && !shownRegular) {
+      html += `<div style="font-family:var(--mono);font-size:9px;letter-spacing:3px;color:var(--green);padding:6px 4px 4px;text-transform:uppercase;display:flex;align-items:center;gap:10px">ETAPA REGULAR <span style="flex:1;height:1px;background:var(--line);display:block"></span></div>`;
+      shownRegular = true;
+    }
+    if(r.stage==='eliminatoria' && !shownElim) {
+      html += `<div style="font-family:var(--mono);font-size:9px;letter-spacing:3px;color:#ff8888;padding:10px 4px 4px;text-transform:uppercase;display:flex;align-items:center;gap:10px">ELIMINATORIAS <span style="flex:1;height:1px;background:rgba(255,77,77,.3);display:block"></span></div>`;
+      shownElim = true;
+    }
+
+    html += `<div class="race-item ${cls}" onclick="selectTrackFromRace('${r.track}','${r.car}')">
+      <div class="race-num">${String(r.num).padStart(2,'0')}</div>
+      <div class="race-details">
+        <h3>${r.track} ${stageBadge}</h3>
+        <span>${dateStr} · ${r.time}hs · ${r.car}</span>
+      </div>
+      <span class="race-status ${statusCls}">${statusLabel}</span>
+      <div class="race-points">
+        ${r.pts !== null ? r.pts : (done ? '—' : '')}
+        <span>pts</span>
+        ${r.pos !== null ? `<span style="color:var(--text-dim)">P${r.pos}</span>` : ''}
+      </div>
+      <button onclick="event.stopPropagation();deleteRace(${r.id})" style="background:none;border:none;cursor:pointer;color:var(--text-dim);font-size:16px;padding:0 8px;transition:color .2s" onmouseover="this.style.color='var(--red)'" onmouseout="this.style.color='var(--text-dim)'">✕</button>
+    </div>`;
+  });
+  el.innerHTML = html;
+}
+
+function selectTrackFromRace(track, car) {
+  // Navigate to pista section and pre-fill
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('pista').classList.add('active');
+  document.querySelectorAll('nav button')[2].classList.add('active');
+  document.getElementById('trackManual').value = track;
+  const carSel = document.getElementById('carSelect');
+  for(let o of carSel.options) { if(o.value === car) { carSel.value = car; break; } }
+}
+
+// ══════════════════════════════════════════
+//  INICIO
+// ══════════════════════════════════════════
+function renderInicio() {
+  const now = new Date();
+  const upcoming = state.races.filter(r => r.pos === null && new Date(r.date+'T'+r.time) > now);
+  upcoming.sort((a,b) => new Date(a.date+'T'+a.time) - new Date(b.date+'T'+b.time));
+  const next = upcoming[0];
+
+  if(next) {
+    document.getElementById('nextTrackName').textContent = next.track;
+    const nd = new Date(next.date+'T'+next.time);
+    document.getElementById('nextDate').textContent = nd.toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'}) + ' · ' + next.time + 'hs';
+    document.getElementById('nextCar').textContent = next.car;
+    startCountdown(nd);
+  } else {
+    document.getElementById('nextTrackName').textContent = 'Sin próxima carrera';
+    document.getElementById('nextDate').textContent = 'Cargá el calendario para ver el countdown';
+    document.getElementById('nextCar').textContent = '—';
+    ['cd-d','cd-h','cd-m'].forEach(id=>document.getElementById(id).textContent='--');
+  }
+
+  // now already declared above
+  const done = state.races.filter(r => r.pos !== null || new Date(r.date+'T'+r.time) < now);
+  const withResult = state.races.filter(r => r.pos !== null);
+  document.getElementById('statRaces').textContent = done.length;
+  document.getElementById('statTotal').textContent = state.races.length;
+  const bestRace = withResult.sort((a,b)=>a.pos-b.pos)[0];
+  if(bestRace) {
+    document.getElementById('statBest').textContent = 'P' + bestRace.pos;
+    document.getElementById('statBestTrack').textContent = bestRace.track;
+  }
+  document.getElementById('statNotes').textContent = state.notes.length;
+
+  const recent = [...state.races].filter(r=>new Date(r.date+'T'+r.time)<now).sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,4);
+  const recentEl = document.getElementById('recentRaces');
+  if(!recent.length) {
+    recentEl.innerHTML = `<div style="padding:10px 0">No hay carreras disputadas aún.</div>`;
+    return;
+  }
+  recentEl.innerHTML = `<table style="width:100%; border-collapse:collapse">
+    <thead><tr>
+      <th style="font-family:var(--mono);font-size:9px;letter-spacing:2px;color:var(--text-dim);text-align:left;padding:6px 10px;border-bottom:1px solid var(--line)">PISTA</th>
+      <th style="font-family:var(--mono);font-size:9px;letter-spacing:2px;color:var(--text-dim);text-align:left;padding:6px 10px;border-bottom:1px solid var(--line)">FECHA</th>
+      <th style="font-family:var(--mono);font-size:9px;letter-spacing:2px;color:var(--text-dim);text-align:right;padding:6px 10px;border-bottom:1px solid var(--line)">POS</th>
+      <th style="font-family:var(--mono);font-size:9px;letter-spacing:2px;color:var(--text-dim);text-align:right;padding:6px 10px;border-bottom:1px solid var(--line)">PTS</th>
+    </tr></thead>
+    <tbody>
+    ${recent.map(r=>`<tr>
+      <td style="padding:10px 10px;font-family:var(--cond);font-size:16px;font-weight:700;border-bottom:1px solid var(--line)">${r.track}</td>
+      <td style="padding:10px 10px;font-family:var(--mono);font-size:11px;color:var(--text-dim);border-bottom:1px solid var(--line)">${new Date(r.date).toLocaleDateString('es-AR',{day:'numeric',month:'short'})}</td>
+      <td style="padding:10px 10px;font-family:var(--mono);font-size:18px;color:${r.pos?'var(--green)':'var(--text-dim)'};text-align:right;border-bottom:1px solid var(--line)">${r.pos ? 'P'+r.pos : 'Pendiente'}</td>
+      <td style="padding:10px 10px;font-family:var(--mono);font-size:16px;text-align:right;border-bottom:1px solid var(--line)">${r.pts ?? '—'}</td>
+    </tr>`).join('')}
+    </tbody>
+  </table>`;
+}
+
+let countdownInterval;
+function startCountdown(targetDate) {
+  clearInterval(countdownInterval);
+  function update() {
+    const diff = targetDate - new Date();
+    if(diff <= 0) { clearInterval(countdownInterval); return; }
+    const d = Math.floor(diff/86400000);
+    const h = Math.floor((diff%86400000)/3600000);
+    const m = Math.floor((diff%3600000)/60000);
+    document.getElementById('cd-d').textContent = String(d).padStart(2,'0');
+    document.getElementById('cd-h').textContent = String(h).padStart(2,'0');
+    document.getElementById('cd-m').textContent = String(m).padStart(2,'0');
+  }
+  update();
+  countdownInterval = setInterval(update, 30000);
+}
+
+// ══════════════════════════════════════════
+//  PISTA — IA
+// ══════════════════════════════════════════
+function renderTrackOptions() {
+  const sel = document.getElementById('trackSelect');
+  sel.innerHTML = '<option value="">— Seleccioná una pista del calendario —</option>';
+  const tracks = [...new Set(state.races.map(r=>r.track))];
+  tracks.forEach(t => {
+    const o = document.createElement('option');
+    o.value = t; o.textContent = t;
+    sel.appendChild(o);
+  });
+}
+
+function onTrackChange() {
+  const val = document.getElementById('trackSelect').value;
+  if(val) document.getElementById('trackManual').value = '';
+  // Try to auto-select car from next race with this track
+  const race = state.races.find(r=>r.track===val);
+  if(race) {
+    const carSel = document.getElementById('carSelect');
+    for(let o of carSel.options) { if(o.value===race.car){ carSel.value=race.car; break; } }
+  }
+}
+
+async function getTrackAnalysis() {
+  const track = document.getElementById('trackManual').value.trim() ||
+                document.getElementById('trackSelect').value;
+  const car = document.getElementById('carSelect').value || 'TCR';
+  if(!track) { alert('Ingresá el nombre de la pista primero.'); return; }
+
+  const btn = document.getElementById('btnAnalysis');
+  btn.disabled = true; btn.textContent = 'Cargando...';
+
+  document.getElementById('trackData').innerHTML = `<div class="ai-loading"><div class="spinner"></div>Cargando datos del circuito...</div>`;
+  document.getElementById('drivingTips').innerHTML = `<div class="ai-loading"><div class="spinner"></div>Preparando consejos...</div>`;
+  document.getElementById('setupTips').innerHTML = `<div class="ai-loading"><div class="spinner"></div>...</div>`;
+  document.getElementById('videoContainer').innerHTML = `<div class="ai-loading" style="height:180px"><div class="spinner"></div>...</div>`;
+
+  // Small delay for UX
+  await new Promise(r => setTimeout(r, 400));
+
+  const info = getTrackData(track);
+
+  // Render circuit data
+  document.getElementById('trackData').innerHTML = `
+    <div style="margin-bottom:12px">
+      <div style="font-family:var(--cond);font-size:22px;font-weight:700;color:var(--green)">${info.name}</div>
+      <div style="font-family:var(--mono);font-size:11px;color:var(--text-dim)">${info.caracteristica}</div>
+    </div>
+    <div class="track-stat-grid">
+      <div class="track-stat"><div class="val">${info.longitud}</div><div class="lbl">Longitud</div></div>
+      <div class="track-stat"><div class="val">${info.curvas}</div><div class="lbl">Curvas</div></div>
+      <div class="track-stat"><div class="val">${info.tipo}</div><div class="lbl">Tipo</div></div>
+      <div class="track-stat"><div class="val">${info.superficie}</div><div class="lbl">Superficie</div></div>
+    </div>
+    ${info.warnings ? `<div style="margin-top:14px;padding:10px 14px;background:rgba(255,68,68,.08);border:1px solid rgba(255,68,68,.25);border-radius:3px;font-size:13px;color:#ff8888"><strong style="color:var(--red)">⚠ ATENCIÓN:</strong> ${info.warnings}</div>` : ''}
+  `;
+
+  document.getElementById('drivingTips').innerHTML = `<ul class="tip-list">${info.drivingTips.map((t,i)=>`<li><span class="tip-num">0${i+1}</span><span>${t}</span></li>`).join('')}</ul>`;
+  document.getElementById('setupTips').innerHTML = `<ul class="tip-list">${info.setupTips.map((t,i)=>`<li><span class="tip-num">S${i+1}</span><span>${t}</span></li>`).join('')}</ul>`;
+
+  const ytQuery = encodeURIComponent(`${car} ${info.name} iRacing onboard fast lap`);
+  const ytUrl = `https://www.youtube.com/results?search_query=${ytQuery}`;
+  document.getElementById('videoContainer').innerHTML = `
+    <div style="background:var(--bg4);border:1px solid var(--line);border-radius:4px;padding:20px;text-align:center">
+      <div style="font-size:40px;margin-bottom:10px">▶️</div>
+      <div style="font-family:var(--cond);font-size:17px;font-weight:700;margin-bottom:6px">Vuelta de referencia</div>
+      <div style="font-family:var(--mono);font-size:10px;color:var(--text-dim);margin-bottom:14px">${car} · ${info.name} · iRacing Onboard</div>
+      <a href="${ytUrl}" target="_blank" class="btn btn-primary" style="display:inline-flex;text-decoration:none;font-size:11px">🔍 Buscar en YouTube</a>
+    </div>`;
+  document.getElementById('videoLink').innerHTML = `<a href="${ytUrl}" target="_blank" style="color:var(--green-dim);font-family:var(--mono);font-size:10px">${car} ${info.name} iRacing onboard</a>`;
+
+  btn.disabled = false; btn.textContent = '⚡ Analizar con IA';
+}
+
+// ══════════════════════════════════════════
+//  BASE DE DATOS LOCAL DE PISTAS
+// ══════════════════════════════════════════
+function getTrackData(trackInput) {
+  const t = trackInput.toLowerCase();
+  const DB = {
+    'twin ring motegi': {
+      name:'Twin Ring Motegi', longitud:'4.80 km', curvas:'14 curvas', tipo:'Permanente',
+      superficie:'Asfalto liso', caracteristica:'Circuito técnico japonés con combinación de chicanas rápidas y curvas de alta velocidad.',
+      warnings:'La horquilla lenta al final del sector 2 requiere frenada tardía y muy precisa. Cuidado con el límite de pista en la salida.',
+      drivingTips:[
+        'La horquilla (curva 1) es el punto de adelantamiento principal — frenada tardía pero sin bloquear ruedas traseras.',
+        'El sector S y las curvas 4-5 se toman en pleno si el setup tiene suficiente downforce trasero.',
+        'Mantené el auto a la izquierda antes de la última chicana para optimizar el ángulo de entrada.',
+        'El ápex de la curva 90° (V-Corner) es muy tardío — la mayoría la toma demasiado temprano.',
+        'Cuidado con el kerb de salida en la chicana de la recta principal, puede desestabilizar el auto.'
+      ],
+      setupTips:[
+        'Frenada: distribución más trasera (~52-54%) para evitar bloqueo delantero en la horquilla.',
+        'Suspensión: rigidez media, el asfalto es bastante liso y no necesita absorción extra.',
+        'Downforce: nivel medio-alto, hay varias curvas de alta velocidad donde se agradece el agarre.'
+      ]
+    },
+    'mount panorama': {
+      name:'Mount Panorama', longitud:'6.21 km', curvas:'23 curvas', tipo:'Permanente / Montaña',
+      superficie:'Asfalto mixto', caracteristica:'Circuito de montaña único en el mundo, con desniveles extremos y muros muy cercanos.',
+      warnings:'Los muros están a centímetros de la pista en Conrod Straight y Mountain Straight. Un solo error puede terminar la carrera.',
+      drivingTips:[
+        'La subida por Mountain Straight requiere mantener el auto bien a la derecha para posicionarte para la curva Griffins Bend.',
+        'Forrest Elbow y la bajada son el sector más peligroso — reduce velocidad gradualmente y no frenes sobre los cambios de rasante.',
+        'La Dipper es ciega desde adentro — memorizá los puntos de frenada con referencias de distancia.',
+        'En Conrod Straight el auto llegará a velocidad máxima — tené precaución con la inercia en la frenada de Chase.',
+        'La salida de The Chase hacia la recta principal define el tiempo de vuelta — apex tardío y salida limpia.'
+      ],
+      setupTips:[
+        'Frenos: configuralos para aguantar frenadas largas y repetidas. Cuidado con el fade en las bajadas.',
+        'Suspensión: un poco más blanda para absorber los cambios de rasante pronunciados.',
+        'Downforce: máximo posible — las curvas rápidas de bajada lo requieren para estabilidad.'
+      ]
+    },
+    'sebring international': {
+      name:'Sebring International', longitud:'6.02 km', curvas:'17 curvas', tipo:'Permanente',
+      superficie:'Asfalto abrasivo (antiguo aeropuerto)', caracteristica:'Circuito histórico con superficie muy rugosa que desgasta los neumáticos rápidamente.',
+      warnings:'La superficie irregular provoca saltado de la suspensión en varias zonas — especialmente en la chicana del sector 1.',
+      drivingTips:[
+        'Las uniones del asfalto del viejo aeropuerto generan baches — absorbelos relajando el volante en esas zonas.',
+        'La chicana del sector 1 (Turn 1-2) es más rápida de lo que parece — probá no perder demasiada velocidad.',
+        'Turn 7 (Hairpin) es la zona de adelantamiento principal — frenada tarde y rotación limpia.',
+        'El sector final con las curvas rápidas requiere confianza en el balance trasero.',
+        'Cuidado con el consumo de neumáticos — la superficie abrasiva los degrada mucho más rápido.'
+      ],
+      setupTips:[
+        'Suspensión: más blanda de lo normal para absorber la superficie rugosa y mantener contacto constante.',
+        'Frenos: distribución equilibrada, hay varias frenadas medias seguidas sin tiempo de enfriamiento.',
+        'Neumáticos: setup más conservador en presiones para alargar la vida útil.'
+      ]
+    },
+    'road atlanta': {
+      name:'Road Atlanta', longitud:'4.09 km', curvas:'12 curvas', tipo:'Permanente',
+      superficie:'Asfalto liso', caracteristica:'Circuito americano de alta velocidad con cambios de rasante espectaculares y recta larguísima.',
+      warnings:'La bajada hacia Turn 10 (la "caída") es una de las frenadas más exigentes del simracing — llegas a +250km/h y el auto baja de golpe.',
+      drivingTips:[
+        'La bajada hacia Turn 10 es el punto clave: frenada muy tardía pero el auto se aligera por el cambio de rasante — praticala mucho.',
+        'Turn 1 en subida requiere paciencia — el ápex es más tardío de lo que parece desde abajo.',
+        'El chicane (Turns 5-6) debe tomarse como una sola curva, manteniendo la velocidad.',
+        'La última curva antes de la recta es lenta pero crucial — una buena salida vale décimas en la recta.',
+        'Cuidado con el kerb izquierdo de Turn 10 — puede lanzar el auto si lo golpeás fuerte.'
+      ],
+      setupTips:[
+        'Downforce: nivel medio-bajo, la recta principal es muy larga y el drag importa.',
+        'Frenos: los de Turn 10 son los más exigentes — asegurate de tener buen bite delantero.',
+        'Suspensión: firme para controlar el cabeceo en los cambios de rasante.'
+      ]
+    },
+    'adelaida': {
+      name:'Adelaida (Adelaide)', longitud:'3.22 km', curvas:'16 curvas', tipo:'Urbano',
+      superficie:'Asfalto liso', caracteristica:'Circuito urbano australiano del ex-GP de F1, con paredes cerca y pocas zonas de escape.',
+      warnings:'Circuito urbano con muros en casi toda la vuelta — un toque puede terminar tu carrera o afectar el balance del auto.',
+      drivingTips:[
+        'La recta Brabham Straight termina en una chicana muy lenta — punto principal de adelantamiento con buena frenada.',
+        'El complejo de curvas lentas en el sector medio requiere mucha paciencia — no te apures en la salida.',
+        'El Hairpin tiene kerbs agresivos a la salida — tomalos suavemente o el auto se desestabiliza.',
+        'Priorizá la salida de las últimas curvas hacia la recta principal sobre la entrada.',
+        'En clasificación el primer sector marca la diferencia — las curvas rápidas iniciales son el sector más técnico.'
+      ],
+      setupTips:[
+        'Downforce: alto — circuito urbano con muchas curvas lentas y medias.',
+        'Frenos: bilanciamento hacia adelante, hay varios hairpins que lo requieren.',
+        'Suspensión: firme para respuesta rápida en los cambios de dirección del circuito urbano.'
+      ]
+    },
+    'navarra speed circuit': {
+      name:'Navarra Speed Circuit', longitud:'3.93 km', curvas:'13 curvas', tipo:'Permanente',
+      superficie:'Asfalto liso', caracteristica:'Circuito español moderno con buena mezcla de curvas rápidas y técnicas.',
+      warnings:'La curva Ángel Nieto (rápida de alta velocidad en sector 2) penaliza mucho cualquier error de trazada.',
+      drivingTips:[
+        'El sector 1 tiene curvas de media velocidad encadenadas — el flow es más importante que atacar cada curva individualmente.',
+        'La curva rápida del sector 2 requiere confianza en el agarre trasero — no levantes el pie.',
+        'La última chicana antes de la recta es el punto de adelantamiento principal.',
+        'Usa los kerbs interiores — están bien diseñados y permiten acortar la trazada.',
+        'El sector 3 técnico define la pole — precisión sobre velocidad.'
+      ],
+      setupTips:[
+        'Setup equilibrado, ni demasiado orientado a las rectas ni a las curvas.',
+        'Downforce: medio, hay una buena recta pero también curvas rápidas que se benefician del agarre.',
+        'Frenos: distribución ligeramente delantera por los hairpins del sector 3.'
+      ]
+    },
+    'motorland aragón': {
+      name:'Motorland Aragón', longitud:'5.34 km', curvas:'17 curvas', tipo:'Permanente',
+      superficie:'Asfalto liso', caracteristica:'Moderno circuito español con amplia pista, buenas zonas de escape y sectores muy variados.',
+      warnings:'La curva 1 (Chicane DRS) tiene un kerb muy agresivo que puede dañar el fondo si se pasa.',
+      drivingTips:[
+        'La subida hacia el sector 2 con curvas rápidas encadenadas requiere compromiso total — levantás el pie y perdés mucho tiempo.',
+        'La Hairpin del sector 1 es la zona de adelantamiento obvia pero Turn 16 también es opción con buena frenada.',
+        'El sector 2 técnico con las S de alta velocidad — trazada de libro, sin desvíos.',
+        'Turn 13-14 (complejo lento) define todo el tercer sector — apex tardío y salida limpia.',
+        'El asfalto es muy liso y permite rotar el auto sin problemas en las curvas lentas.'
+      ],
+      setupTips:[
+        'Downforce: medio-alto, el sector 2 rápido lo requiere y no hay rectas demasiado largas.',
+        'Frenos: buena resistencia al fade, hay muchas frenadas medianas durante la vuelta.',
+        'Suspensión: rigidez media, el asfalto nuevo absorbe bien.'
+      ]
+    },
+    'zolder': {
+      name:'Zolder', longitud:'4.01 km', curvas:'12 curvas', tipo:'Permanente',
+      superficie:'Asfalto viejo / mixto', caracteristica:'Histórico circuito belga, técnico y físicamente exigente con cambios de rasante y curvas ciegas.',
+      warnings:'El Chicane de Kleine Chicane está muy levantado — atropellar el kerb puede romper la suspensión.',
+      drivingTips:[
+        'La Kleine Chicane define el ritmo de vuelta — tomala suavemente y sin perder demasiado en los kerbs.',
+        'La curva Terlamen (rápida izquierda) requiere un setup con buen downforce trasero para no sobregirar.',
+        'La frenada hacia el Hairpin (Butte) es la zona más obvia de adelantamiento.',
+        'En el sector final, el encadenado de curvas requiere un compromiso de trazada — no puedes optimizar todas individualmente.',
+        'El viejo asfalto crea grip asimétrico entre los lados de la pista — adaptate durante la salida a pista.'
+      ],
+      setupTips:[
+        'Frenos: configura para la frenada del Hairpin que es la más exigente.',
+        'Downforce: nivel medio-alto, las curvas rápidas del sector 2 lo requieren.',
+        'Suspensión: un poco más blanda por el asfalto irregular.'
+      ]
+    },
+    'silverstone': {
+      name:'Silverstone', longitud:'5.89 km', curvas:'18 curvas', tipo:'Permanente',
+      superficie:'Asfalto liso', caracteristica:'El templo del automovilismo inglés, con curvas rápidas de alta carga lateral como Maggots-Becketts.',
+      warnings:'El complejo Maggots-Becketts-Chapel es el más exigente del circuito — un error ahí arruina el sector completo.',
+      drivingTips:[
+        'Maggots-Becketts-Chapel: hay que tomarlo de un tirón sin levantar — la trazada es única y hay que memorizarla.',
+        'Vale Corner (la lenta del sector 1) es la zona de adelantamiento — frenada tardía y rotación limpia.',
+        'Copse al inicio se toma en pleno con TCR — no levantes.',
+        'Stowe es más lento de lo que parece — ápex tardío para buena salida.',
+        'Club Corner (última) define el tiempo en la recta de largada — priorizá la salida.'
+      ],
+      setupTips:[
+        'Downforce: alto, las curvas rápidas como Maggots lo requieren para estabilidad.',
+        'Suspensión: firme, el asfalto es muy bueno y las curvas rápidas premian rigidez.',
+        'Frenos: distribución equilibrada, no hay frenadas extremas pero sí muchas medianas.'
+      ]
+    },
+    'mugello': {
+      name:'Mugello', longitud:'5.24 km', curvas:'15 curvas', tipo:'Permanente',
+      superficie:'Asfalto liso', caracteristica:'Espectacular circuito italiano en las colinas toscanas, con largas curvas de alta velocidad muy exigentes.',
+      warnings:'Las curvas Casanova-Savelli de alta velocidad penalizan cualquier movimiento brusco del volante — suavidad es clave.',
+      drivingTips:[
+        'Las curvas rápidas del sector 1 (Casanova-Savelli) requieren entrada suave y confianza en el downforce.',
+        'San Donato (hairpin del inicio) es la zona principal de adelantamiento — frenada muy tardía.',
+        'Arrabbiata 1 y 2 se toman ligado — no pierdas ritmo entre ellas.',
+        'Bucine al final del sector 2: el kerb de salida derecho puede usarse para abrir la trazada.',
+        'La última curva lenta (Biondetti) define todo el tiempo en la larga recta de salida — apex muy tardío.'
+      ],
+      setupTips:[
+        'Downforce: máximo disponible para TCR, las curvas rápidas encadenadas lo requieren.',
+        'Frenos: buena capacidad de frenada para San Donato y Biondetti, las dos frenadas más largas.',
+        'Suspensión: firme para las curvas de alta velocidad del sector 1.'
+      ]
+    },
+    'monza': {
+      name:'Monza', longitud:'5.79 km', curvas:'11 curvas', tipo:'Permanente',
+      superficie:'Asfalto liso', caracteristica:'El templo de la velocidad italiano, dominado por las rectas largas y las chicanas exigentes.',
+      warnings:'Las chicanas tienen kerbs muy agresivos — cruzarlos puede dañar el fondo o desestabilizar el auto violentamente.',
+      drivingTips:[
+        'Las tres chicanas (Variante del Rettifilo, Variante della Roggia, Lesmo) son el factor diferencial — tomalas lo más rápido posible.',
+        'En TCR la Variante del Rettifilo se puede tomar cortando ligeramente los kerbs — practicalo sin exagerar.',
+        'Curva Parabolica: ápex muy tardío y salida pegada al kerb exterior para máxima velocidad en la recta.',
+        'El tren de frenada en Rettifilo a 270+ km/h es el más exigente de todo el calendario.',
+        'Ascari (curva rápida S) se puede tomar casi en pleno con TCR — confiá en el downforce.'
+      ],
+      setupTips:[
+        'Downforce: mínimo posible — las rectas largas requieren reducir el drag al máximo.',
+        'Frenos: máxima capacidad de enfriamiento, las frenadas desde alta velocidad son brutales.',
+        'Setup "monza spec": más suave en la suspensión para compensar la reducción de downforce.'
+      ]
+    },
+    'red bull ring': {
+      name:'Red Bull Ring', longitud:'4.33 km', curvas:'10 curvas', tipo:'Permanente',
+      superficie:'Asfalto liso', caracteristica:'Corto y punzante circuito austríaco en las montañas de Estiria, con subidas y frenadas muy exigentes.',
+      warnings:'La cuesta al inicio hacia Turn 3 hace que la frenada se retrase — el auto pesa más en subida.',
+      drivingTips:[
+        'Turn 1 en cuesta arriba: la frenada llega antes de lo esperado — referencia visual en las señales del lado derecho.',
+        'Turn 3 (Remus) es la curva más rápida y la que más tiempo da si se toma bien.',
+        'Turn 4 es la zona de adelantamiento secundaria — buen freno y rotación.',
+        'El sector final con la lenta Turn 9 define la salida hacia la recta del largo — apex tardío obligatorio.',
+        'La pista es muy corta — los errores se pagan muy caro en el tiempo por vuelta.'
+      ],
+      setupTips:[
+        'Downforce: medio, hay una recta larga pero también varias curvas rápidas que lo necesitan.',
+        'Frenos: preparados para frenadas desde alta velocidad en cuesta arriba.',
+        'Suspensión: firme, el asfalto es muy bueno y hay cambios de rasante pronunciados.'
+      ]
+    },
+    'hockenheim': {
+      name:'Hockenheim', longitud:'4.57 km', curvas:'13 curvas', tipo:'Permanente',
+      superficie:'Asfalto liso', caracteristica:'El circuito alemán, mezcla de alta velocidad y sectores técnicos con su famoso estadio.',
+      warnings:'La chicana del estadio tiene kerbs elevados — respetarlos es más rápido que tratar de recortarlos.',
+      drivingTips:[
+        'La Einfahrt Motodrom (entrada al estadio) es la frenada más larga — practica distintos puntos de frenada.',
+        'Los kerbs del estadio se pueden usar en el interior pero con suavidad — van hacia arriba.',
+        'La última chicana (Mercedes Arena) antes de la recta requiere precisión — ápex tardío en la segunda parte.',
+        'Turn 1 (Einfahrt Motodrom) es la zona de adelantamiento principal — pero la frenada es muy larga.',
+        'El sector de bosque con las curvas rápidas requiere confianza total en el auto.'
+      ],
+      setupTips:[
+        'Downforce: medio, hay rectas largas pero el sector del estadio necesita agarre.',
+        'Frenos: gran capacidad de frenada para la entrada del estadio.',
+        'Suspensión: firme, el asfalto es muy liso y nuevo.'
+      ]
+    },
+    'hermanos rodriguez': {
+      name:'Hermanos Rodriguez', longitud:'4.30 km', curvas:'17 curvas', tipo:'Permanente',
+      superficie:'Asfalto liso (altitud 2.200m)', caracteristica:'Circuito de Ciudad de México a 2.200m de altitud — el aire rareado afecta frenadas y motor.',
+      warnings:'La altitud reduce el downforce aerodinámico en ~30% y el motor pierde potencia. Todo el setup debe recalibrarse.',
+      drivingTips:[
+        'Los frenos necesitan más recorrido — ajustá los puntos de frenada a distancias más tempranas que a nivel del mar.',
+        'El auto tiene menos agarre aerodinámico por el aire rareado — reducí la velocidad en curvas rápidas.',
+        'El sector del estadio Foro Sol tiene kerbs agresivos — usalos con cuidado.',
+        'Peraltada (curva ovalada rápida): tomarla completa requiere confianza, la mayoría corta.',
+        'El motor respira menos — las rectas no serán tan rápidas como en otros circuitos.'
+      ],
+      setupTips:[
+        'Downforce: aumentalo al máximo para compensar la pérdida por altitud.',
+        'Frenos: aumentá el bias delantero y el ducts de enfriamiento al máximo.',
+        'Presiones de neumáticos: bajálas un poco, el asfalto genera menos temperatura.'
+      ]
+    },
+    'interlagos': {
+      name:'Interlagos', longitud:'4.31 km', curvas:'15 curvas', tipo:'Permanente',
+      superficie:'Asfalto irregular', caracteristica:'Icónico circuito brasileño de São Paulo, anti-horario, con superficie muy irregular y los famosos salsichões.',
+      warnings:'La superficie muy irregular genera un comportamiento impredecible en la suspensión. Los salsichões (badenes) en la recta opuesta deben pasarse con cuidado.',
+      drivingTips:[
+        'La curva Senna "S" es la más famosa — dos curvas en S rápidas que requieren commitment total.',
+        'La Curva do Sol es más rápida de lo que parece — probá no frenas demasiado.',
+        'Junção (la lenta del sector 2) define la salida hacia la recta principal — apex tardío.',
+        'Los salsichões en la recta opuesta: pasalos recto y sin frenar encima para no desestabilizar.',
+        'El circuito es anti-horario — las cargas laterales son al revés de la mayoría, el cuello lo nota.'
+      ],
+      setupTips:[
+        'Suspensión: más blanda para la superficie irregular.',
+        'Downforce: medio-alto, la "S" de Senna lo requiere y no hay rectas demasiado largas.',
+        'Frenos: distribución equilibrada, las frenadas son medias y no hay ninguna extrema.'
+      ]
+    },
+    'watkins glen': {
+      name:'Watkins Glen', longitud:'5.44 km', curvas:'11 curvas', tipo:'Permanente',
+      superficie:'Asfalto liso', caracteristica:'Clásico circuito americano en el estado de Nueva York, mezcla de curvas rápidas y técnicas.',
+      warnings:'El "Boot" (sección adicional) tiene curvas muy rápidas donde el límite de pista te puede traicionar en la hierba húmeda.',
+      drivingTips:[
+        'La chicana del sector 1 ("Esses") requiere trazada de libro — si la tomás mal, arruinás todo el sector.',
+        'La Bus Stop chicane (si aplica el boot) es un punto de adelantamiento potente.',
+        'Las curvas rápidas del Boot requieren confianza total — levantás el pie y el auto se desestabiliza.',
+        'Turn 1 (The 90) es la zona principal de adelantamiento con frenada desde 200+ km/h.',
+        'La última curva hacia la recta de salida: apex tardío para máxima velocidad en la recta.'
+      ],
+      setupTips:[
+        'Downforce: medio-alto, hay curvas muy rápidas que lo requieren.',
+        'Suspensión: firme para las curvas rápidas del Boot.',
+        'Frenos: buen desvanecimiento, hay varias frenadas medianas seguidas.'
+      ]
+    }
+  };
+
+  // Find matching track (fuzzy)
+  const key = Object.keys(DB).find(k => t.includes(k.split(' ')[0].toLowerCase()) || k.includes(t.split(' ')[0].toLowerCase()) || t.replace(/ /g,'').includes(k.replace(/ /g,'')));
+  if(key) return DB[key];
+
+  // Fallback for unknown tracks
+  return {
+    name: trackInput,
+    longitud:'—', curvas:'—', tipo:'—', superficie:'—',
+    caracteristica:'Pista no disponible en la base de datos local.',
+    warnings:'No tenemos datos específicos para esta pista. Buscá referencias en YouTube.',
+    drivingTips:[
+      'Analizá el trazado en iRacing antes de salir a pista por primera vez.',
+      'Empezá con una vuelta lenta para identificar los puntos de frenada principales.',
+      'Buscá onboards en YouTube del auto específico en esta pista.',
+      'Fijate en los kerbs — algunos en iRacing son agresivos y pueden romper la suspensión.',
+      'Identificá la zona de adelantamiento principal y practicá la frenada de esa curva.'
+    ],
+    setupTips:[
+      'Comenzá con el setup base del equipo para esta pista.',
+      'Ajustá según el feedback del auto en las primeras sesiones.',
+      'Consultá las condiciones de test oficiales del equipo antes de modificar el setup.'
+    ]
+  };
+}
+
+// ══════════════════════════════════════════
+//  STANDINGS
+// ══════════════════════════════════════════
+function renderStandings() {
+  const tbody = document.getElementById('standingsBody');
+  if(!state.standings.length) {
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:24px;font-family:var(--mono);font-size:12px;color:var(--text-dim)">Editá los standings con el botón "Editar"</td></tr>`;
+    return;
+  }
+  const sorted = [...state.standings].sort((a,b)=>b.pts-a.pts);
+  const leader = sorted[0]?.pts || 0;
+  tbody.innerHTML = sorted.map((d,i) => {
+    const posCls = i===0?'top1':i===1?'top2':i===2?'top3':'';
+    const gap = i===0 ? 'Líder' : `–${leader - d.pts}`;
+    return `<tr>
+      <td class="pos ${posCls}">${i+1}</td>
+      <td><div class="driver-name">${d.name}</div><div class="driver-team">${d.team||''}</div></td>
+      <td><div class="driver-team">${d.series||'Serie Mecano'}</div></td>
+      <td class="gap-col">${gap}</td>
+      <td class="pts">${d.pts}</td>
+    </tr>`;
+  }).join('');
+}
+
+function openStandingsModal() {
+  const ed = document.getElementById('standingsEditor');
+  ed.innerHTML = `<div id="driverRows">${state.standings.map((d,i)=>`
+    <div class="form-row" style="margin-bottom:10px" id="dr-${i}">
+      <div class="form-group" style="grid-column:span 2"><label>Piloto</label><input type="text" class="dr-name" value="${d.name}"></div>
+      <div class="form-group"><label>Puntos</label><input type="number" class="dr-pts" value="${d.pts}"></div>
+    </div>`).join('')}</div>`;
+  document.getElementById('standingsModal').classList.add('open');
+}
+function closeStandingsModal() { document.getElementById('standingsModal').classList.remove('open'); }
+function addDriverRow() {
+  const container = document.getElementById('driverRows');
+  const i = Date.now();
+  container.insertAdjacentHTML('beforeend',`
+    <div class="form-row" style="margin-bottom:10px">
+      <div class="form-group" style="grid-column:span 2"><label>Piloto</label><input type="text" class="dr-name" value=""></div>
+      <div class="form-group"><label>Puntos</label><input type="number" class="dr-pts" value="0"></div>
+    </div>`);
+}
+function saveStandings() {
+  const names = document.querySelectorAll('.dr-name');
+  const pts = document.querySelectorAll('.dr-pts');
+  state.standings = [];
+  names.forEach((n,i) => {
+    if(n.value.trim()) state.standings.push({ name:n.value.trim(), pts:parseInt(pts[i].value)||0, series:'Serie Mecano' });
+  });
+  saveState();
+  closeStandingsModal();
+  renderStandings();
+}
+
+// ══════════════════════════════════════════
+//  NOTAS
+// ══════════════════════════════════════════
+function setTag(tag) {
+  state.currentTag = tag;
+  document.querySelectorAll('.notes-toolbar button').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tag-'+tag).classList.add('active');
+}
+function saveNote() {
+  const text = document.getElementById('noteText').value.trim();
+  if(!text) return;
+  state.notes.unshift({ id:Date.now(), tag:state.currentTag, content:text, date:new Date().toISOString() });
+  document.getElementById('noteText').value = '';
+  saveState();
+  renderNotas();
+  document.getElementById('statNotes').textContent = state.notes.length;
+}
+function deleteNote(id) {
+  state.notes = state.notes.filter(n=>n.id!==id);
+  saveState(); renderNotas();
+  document.getElementById('statNotes').textContent = state.notes.length;
+}
+function renderNotas() {
+  const el = document.getElementById('notesList');
+  // Update timestamp
+  document.getElementById('noteTimestamp').textContent = new Date().toLocaleString('es-AR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  if(!state.notes.length) { el.innerHTML = `<div style="font-family:var(--mono);font-size:12px;color:var(--text-dim);text-align:center;padding:20px">No hay notas aún.</div>`; return; }
+  el.innerHTML = state.notes.map(n=>{
+    const d = new Date(n.date).toLocaleString('es-AR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+    return `<div class="note-card">
+      <div class="note-header">
+        <span class="note-tag tag-${n.tag}">${n.tag}</span>
+        <button class="note-delete" onclick="deleteNote(${n.id})">✕</button>
+      </div>
+      <div class="note-content">${n.content}</div>
+      <div class="note-date">${d}</div>
+    </div>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════
+//  TIEMPOS — PILOTS & LAPS
+// ══════════════════════════════════════════
+const PILOTS = ['Carlos Lambardi','Ismael Melo','Giancarlo Cattaneo','Luis Quinteros'];
+const PILOT_INITIALS = {'Carlos Lambardi':'CL','Ismael Melo':'IM','Giancarlo Cattaneo':'GC','Luis Quinteros':'LQ'};
+
+function renderPilotTabs() {
+  const tabs = document.getElementById('pilotTabs');
+  if(!tabs) return;
+  tabs.innerHTML = PILOTS.map(p => `
+    <button class="pilot-tab ${p===state.currentPilot?'active':''}" onclick="selectPilot('${p}')">
+      <div class="pilot-avatar">${PILOT_INITIALS[p]}</div>${p.split(' ')[0]}
+    </button>`).join('');
+}
+
+function selectPilot(name) {
+  state.currentPilot = name;
+  renderPilotTabs();
+  renderLapTable();
+}
+
+function lapToMs(str) {
+  // converts "1:42.341" to ms
+  const m = str.match(/^(\d+):(\d{2})\.(\d{1,3})$/);
+  if(!m) return Infinity;
+  return parseInt(m[1])*60000 + parseInt(m[2])*1000 + parseInt(m[3].padEnd(3,'0'));
+}
+function msToLap(ms) {
+  if(!isFinite(ms)) return '—';
+  const m = Math.floor(ms/60000);
+  const s = Math.floor((ms%60000)/1000);
+  const mm = ms%1000;
+  return `${m}:${String(s).padStart(2,'0')}.${String(mm).padStart(3,'0')}`;
+}
+
+function renderLapTable() {
+  const el = document.getElementById('lapTableContainer');
+  const title = document.getElementById('lapTableTitle');
+  if(!el) return;
+  title.textContent = `Historial de vueltas · ${state.currentPilot}`;
+  const laps = state.laps.filter(l=>l.pilot===state.currentPilot).sort((a,b)=>lapToMs(a.time)-lapToMs(b.time));
+  if(!laps.length) {
+    el.innerHTML = `<div style="font-family:var(--mono);font-size:12px;color:var(--text-dim);padding:20px;text-align:center">Sin vueltas registradas para ${state.currentPilot}. Usá "Registrar Vuelta".</div>`;
+    renderBestByTrack();
+    return;
+  }
+  const bestMs = lapToMs(laps[0].time);
+  el.innerHTML = `<table class="lap-table">
+    <thead><tr>
+      <th>PISTA</th><th>AUTO</th><th>TIEMPO</th>
+      <th>FRENADA</th><th>FECHA</th><th>NOTAS</th><th></th>
+    </tr></thead>
+    <tbody>
+    ${laps.map(l=>{
+      const isBest = lapToMs(l.time)===bestMs;
+      const d = new Date(l.date).toLocaleDateString('es-AR',{day:'numeric',month:'short',year:'2-digit'});
+      return `<tr>
+        <td style="font-family:var(--cond);font-size:15px;font-weight:700">${l.track}</td>
+        <td style="font-family:var(--mono);font-size:11px;color:var(--text-dim)">${l.car}</td>
+        <td><span class="lap-time${isBest?' best':''}">${isBest?'🏆 ':''}${l.time}</span></td>
+        <td><span class="brake-pill"><span class="brake-pill-f">${l.brakeF}%</span><span class="brake-pill-r">${100-l.brakeF}%</span></span></td>
+        <td style="font-family:var(--mono);font-size:11px;color:var(--text-dim)">${d}</td>
+        <td style="font-size:12px;color:var(--text-dim);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${l.notes||'—'}</td>
+        <td><button onclick="deleteLap(${l.id})" style="background:none;border:none;cursor:pointer;color:var(--text-dim);font-size:14px;transition:color .2s" onmouseover="this.style.color='var(--red)'" onmouseout="this.style.color='var(--text-dim)'">✕</button></td>
+      </tr>`;
+    }).join('')}
+    </tbody>
+  </table>`;
+  renderBestByTrack();
+}
+
+function deleteLap(id) {
+  state.laps = state.laps.filter(l=>l.id!==id);
+  saveState(); renderLapTable();
+}
+
+function renderBestByTrack() {
+  const el = document.getElementById('bestByTrack');
+  if(!el||!state.laps.length) { if(el) el.innerHTML=`<div style="font-family:var(--mono);font-size:12px;color:var(--text-dim);padding:20px;text-align:center">Sin datos aún.</div>`; return; }
+  const tracks = [...new Set(state.laps.map(l=>l.track))];
+  let html = `<table class="lap-table"><thead><tr><th>PISTA</th>${PILOTS.map(p=>`<th>${p.split(' ')[0].toUpperCase()}</th>`).join('')}</tr></thead><tbody>`;
+  tracks.forEach(t => {
+    html += `<tr><td style="font-family:var(--cond);font-size:15px;font-weight:700">${t}</td>`;
+    let bestMs = Infinity; let bestPilot = '';
+    PILOTS.forEach(p => {
+      const laps = state.laps.filter(l=>l.pilot===p&&l.track===t);
+      if(laps.length) { const b=Math.min(...laps.map(l=>lapToMs(l.time))); if(b<bestMs){bestMs=b;bestPilot=p;} }
+    });
+    PILOTS.forEach(p => {
+      const laps = state.laps.filter(l=>l.pilot===p&&l.track===t);
+      if(!laps.length) { html+=`<td style="font-family:var(--mono);font-size:12px;color:var(--line2)">—</td>`; return; }
+      const best = Math.min(...laps.map(l=>lapToMs(l.time)));
+      const isFastest = best===bestMs;
+      html+=`<td><span class="lap-time${isFastest?' best':''}" style="font-size:14px">${isFastest?'🏆 ':''}${msToLap(best)}</span></td>`;
+    });
+    html += `</tr>`;
+  });
+  html += `</tbody></table>`;
+  el.innerHTML = html;
+}
+
+// Lap Modal
+function openLapModal() {
+  // populate track select
+  const sel = document.getElementById('l-track');
+  sel.innerHTML = '<option value="">— Seleccioná pista —</option>';
+  const tracks = [...new Set(state.races.map(r=>r.track))];
+  tracks.forEach(t=>{ const o=document.createElement('option'); o.value=t; o.textContent=t; sel.appendChild(o); });
+  if(!tracks.length) { const o=document.createElement('option'); o.value='Pista libre'; o.textContent='Pista libre'; sel.appendChild(o); }
+  // set current pilot
+  document.getElementById('l-pilot').value = state.currentPilot;
+  // reset brake
+  setBrakeVal(58);
+  document.getElementById('lapModal').classList.add('open');
+}
+function closeLapModal() { document.getElementById('lapModal').classList.remove('open'); }
+function saveLap() {
+  const pilot = document.getElementById('l-pilot').value;
+  const track = document.getElementById('l-track').value;
+  const car = document.getElementById('l-car').value;
+  const time = document.getElementById('l-time').value.trim();
+  const brakeF = parseInt(document.getElementById('l-brake').value);
+  const notes = document.getElementById('l-notes').value.trim();
+  if(!track||!time) { alert('Completá pista y tiempo.'); return; }
+  // Normalize time: accept 2.17.120 or 2:17.120 → 2:17.120
+  let timeNorm = time.replace(/^(\d+)[.:]?(\d{2})[.](\d{1,3})$/, '$1:$2.$3');
+  if(!timeNorm.match(/^\d+:\d{2}\.\d{1,3}$/)) { alert('Formato inválido. Usá m:ss.mmm\nEj: 2:17.120 o 1:42.341'); return; }
+  const timeToSave = timeNorm;
+  state.laps.push({ id:Date.now(), pilot, track, car, time:timeToSave, brakeF, notes, date:new Date().toISOString() });
+  saveState();
+  closeLapModal();
+  state.currentPilot = pilot;
+  renderPilotTabs();
+  renderLapTable();
+}
+
+// ══════════════════════════════════════════
+//  BRAKE DRAGGER
+// ══════════════════════════════════════════
+function setBrakeVal(pct) {
+  document.getElementById('l-brake').value = pct;
+  document.getElementById('brakeBarFront').style.width = pct+'%';
+  document.getElementById('brakeBarFront').textContent = pct+'%';
+  document.getElementById('brakeBarRear').style.width = (100-pct)+'%';
+  document.getElementById('brakeBarRear').textContent = (100-pct)+'%';
+  document.getElementById('brakeDivider').style.left = pct+'%';
+  document.getElementById('brakeValFront').textContent = pct+'%';
+  document.getElementById('brakeValRear').textContent = (100-pct)+'%';
+}
+
+function initBrakeDragger() {
+  const dragger = document.getElementById('brakeDragger');
+  if(!dragger) return;
+  let dragging = false;
+  function getVal(e) {
+    const rect = dragger.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    let pct = Math.round((clientX - rect.left) / rect.width * 100);
+    return Math.max(30, Math.min(80, pct)); // clamp 30–80
+  }
+  dragger.addEventListener('mousedown', e=>{ dragging=true; setBrakeVal(getVal(e)); });
+  document.addEventListener('mousemove', e=>{ if(dragging) setBrakeVal(getVal(e)); });
+  document.addEventListener('mouseup', ()=>dragging=false);
+  dragger.addEventListener('touchstart', e=>{ dragging=true; setBrakeVal(getVal(e)); },{passive:true});
+  document.addEventListener('touchmove', e=>{ if(dragging) setBrakeVal(getVal(e)); },{passive:true});
+  document.addEventListener('touchend', ()=>dragging=false);
+  setBrakeVal(58);
+}
+
+// ══════════════════════════════════════════
+//  TEST CONDITIONS
+// ══════════════════════════════════════════
+function openTestModal() {
+  const sel = document.getElementById('tc-track');
+  sel.innerHTML = '<option value="">— Seleccioná pista —</option>';
+  const tracks = [...new Set(state.races.map(r=>r.track))];
+  tracks.forEach(t=>{ const o=document.createElement('option'); o.value=t; o.textContent=t; sel.appendChild(o); });
+  if(!tracks.length) { const o=document.createElement('option'); o.value='Test libre'; o.textContent='Test libre'; sel.appendChild(o); }
+  // reset sliders
+  document.getElementById('tc-amb').value=22; document.getElementById('tc-ambVal').textContent='22°C';
+  document.getElementById('tc-trackT').value=30; document.getElementById('tc-trackTVal').textContent='30°C';
+  document.getElementById('tc-hum').value=50; document.getElementById('tc-humVal').textContent='50%';
+  document.getElementById('tc-rubber').value=50; document.getElementById('tc-rubberVal').textContent='50%';
+  document.getElementById('testModal').classList.add('open');
+}
+function closeTestModal() { document.getElementById('testModal').classList.remove('open'); }
+
+function saveTestCondition() {
+  const track = document.getElementById('tc-track').value;
+  if(!track) { alert('Seleccioná una pista.'); return; }
+  const cond = {
+    id: Date.now(),
+    track,
+    car: document.getElementById('tc-car').value,
+    timeOfDay: document.getElementById('tc-time').value,
+    sky: document.getElementById('tc-sky').value,
+    rain: document.getElementById('tc-rain').value,
+    setup: document.getElementById('tc-setup').value || '—',
+    amb: document.getElementById('tc-amb').value,
+    trackT: document.getElementById('tc-trackT').value,
+    hum: document.getElementById('tc-hum').value,
+    rubber: document.getElementById('tc-rubber').value,
+    date: new Date().toISOString()
+  };
+  // Replace if track already has condition
+  state.testConditions = state.testConditions.filter(c=>c.track!==track);
+  state.testConditions.push(cond);
+  saveState();
+  closeTestModal();
+  renderTestConditions();
+}
+
+function deleteTestCondition(id) {
+  state.testConditions = state.testConditions.filter(c=>c.id!==id);
+  saveState(); renderTestConditions();
+}
+
+function renderTestConditions() {
+  const el = document.getElementById('testConditionsList');
+  if(!el) return;
+  if(!state.testConditions.length) {
+    el.innerHTML=`<div style="font-family:var(--mono);font-size:12px;color:var(--text-dim);padding:20px;text-align:center">No hay condiciones de test cargadas. Usá el botón "Nueva Condición" para crear la primera.</div>`;
+    return;
+  }
+  el.innerHTML = state.testConditions.map(c=>{
+    const d = new Date(c.date).toLocaleDateString('es-AR',{day:'numeric',month:'short',year:'numeric'});
+    const rubberLabel = c.rubber<25?'Verde (sin goma)':c.rubber<50?'Algo de goma':c.rubber<75?'Buen agarre':'Muy gomado';
+    return `<div class="condition-block">
+      <div class="cond-header">
+        <div>
+          <div style="font-family:var(--mono);font-size:9px;letter-spacing:2px;color:var(--text-dim);margin-bottom:4px">CONDICIONES DE TEST OFICIAL</div>
+          <h3>${c.track}</h3>
+          <div style="font-family:var(--mono);font-size:10px;color:var(--text-dim);margin-top:2px">${c.car} · Cargado ${d}</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:flex-start">
+          <span class="cond-badge">REFERENCIA OFICIAL</span>
+          <button onclick="deleteTestCondition(${c.id})" style="background:none;border:none;cursor:pointer;color:var(--text-dim);font-size:16px;transition:color .2s;padding:2px 4px" onmouseover="this.style.color='var(--red)'" onmouseout="this.style.color='var(--text-dim)'">✕</button>
+        </div>
+      </div>
+      <div class="cond-grid">
+        <div class="cond-item">
+          <div class="sky-icon">${c.timeOfDay.split(' ')[0]}</div>
+          <div class="cond-val" style="font-size:13px">${c.timeOfDay.replace(/^[^\s]+\s/,'')}</div>
+          <div class="cond-lbl">Hora del día</div>
+        </div>
+        <div class="cond-item">
+          <div class="sky-icon">${c.sky.split(' ')[0]}</div>
+          <div class="cond-val" style="font-size:13px">${c.sky.replace(/^[^\s]+\s/,'')}</div>
+          <div class="cond-lbl">Estado del cielo</div>
+        </div>
+        <div class="cond-item">
+          <div class="sky-icon">${c.rain.split(' ')[0]}</div>
+          <div class="cond-val" style="font-size:13px">${c.rain.replace(/^[^\s]+\s/,'')}</div>
+          <div class="cond-lbl">Precipitación</div>
+        </div>
+        <div class="cond-item">
+          <div class="cond-val">${c.amb}°C</div>
+          <div class="cond-lbl">Temp. ambiente</div>
+        </div>
+        <div class="cond-item">
+          <div class="cond-val">${c.trackT}°C</div>
+          <div class="cond-lbl">Temp. de pista</div>
+        </div>
+        <div class="cond-item">
+          <div class="cond-val">${c.hum}%</div>
+          <div class="cond-lbl">Humedad</div>
+        </div>
+        <div class="cond-item" style="grid-column:span 2">
+          <div class="cond-val">${c.rubber}% <span style="font-size:12px;color:var(--text-dim)">— ${rubberLabel}</span></div>
+          <div style="margin-top:6px;height:8px;background:var(--bg2);border-radius:4px;overflow:hidden;border:1px solid var(--line)">
+            <div style="width:${c.rubber}%;height:100%;background:linear-gradient(90deg,rgba(100,80,20,.6),rgba(168,255,62,.5));border-radius:4px;transition:width .3s"></div>
+          </div>
+          <div class="cond-lbl" style="margin-top:4px">Uso de pista (rubber)</div>
+        </div>
+        <div class="cond-item" style="grid-column:span 2">
+          <div class="cond-val" style="font-size:14px;color:var(--text)">${c.setup}</div>
+          <div class="cond-lbl">Setup base a usar</div>
+        </div>
+      </div>
+      <div style="margin-top:14px;padding:10px 14px;background:rgba(168,255,62,.04);border:1px solid var(--line);border-radius:3px;font-family:var(--mono);font-size:10px;color:var(--text-dim);letter-spacing:1px">
+        ⚡ Todos los pilotos deben configurar iRacing con exactamente estas condiciones antes de salir a pista.
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════
+//  PRELOAD CALENDARIO 2026
+// ══════════════════════════════════════════
+function preloadCalendar2026() {
+  if(state.races.length > 0) return; // ya hay datos cargados, no sobreescribir
+  const cal = [
+    { num:1,  series:'Touring Car Simracer League', track:'Twin Ring Motegi',       date:'2026-03-12', time:'21:00', car:'Hyundai Elantra N TCR', pos:null, pts:null, stage:'regular' },
+    { num:2,  series:'Touring Car Simracer League', track:'Mount Panorama',          date:'2026-03-26', time:'21:00', car:'Hyundai Elantra N TCR', pos:null, pts:null, stage:'regular' },
+    { num:3,  series:'Touring Car Simracer League', track:'Sebring International',   date:'2026-04-09', time:'21:00', car:'Hyundai Elantra N TCR', pos:null, pts:null, stage:'regular' },
+    { num:4,  series:'Touring Car Simracer League', track:'Road Atlanta',            date:'2026-04-23', time:'21:00', car:'Hyundai Elantra N TCR', pos:null, pts:null, stage:'regular' },
+    { num:5,  series:'Touring Car Simracer League', track:'Adelaida',                date:'2026-05-07', time:'21:00', car:'Hyundai Elantra N TCR', pos:null, pts:null, stage:'regular' },
+    { num:6,  series:'Touring Car Simracer League', track:'Navarra Speed Circuit',   date:'2026-05-21', time:'21:00', car:'Hyundai Elantra N TCR', pos:null, pts:null, stage:'regular' },
+    { num:7,  series:'Touring Car Simracer League', track:'Motorland Aragón',        date:'2026-06-04', time:'21:00', car:'Hyundai Elantra N TCR', pos:null, pts:null, stage:'regular' },
+    { num:8,  series:'Touring Car Simracer League', track:'Zolder',                  date:'2026-06-18', time:'21:00', car:'Hyundai Elantra N TCR', pos:null, pts:null, stage:'regular' },
+    { num:9,  series:'Touring Car Simracer League', track:'Silverstone',             date:'2026-07-02', time:'21:00', car:'Hyundai Elantra N TCR', pos:null, pts:null, stage:'regular' },
+    { num:10, series:'Touring Car Simracer League', track:'Mugello',                 date:'2026-07-16', time:'21:00', car:'Hyundai Elantra N TCR', pos:null, pts:null, stage:'regular' },
+    { num:11, series:'Touring Car Simracer League', track:'Monza',                   date:'2026-07-30', time:'21:00', car:'Hyundai Elantra N TCR', pos:null, pts:null, stage:'eliminatoria' },
+    { num:12, series:'Touring Car Simracer League', track:'Red Bull Ring',           date:'2026-08-13', time:'21:00', car:'Hyundai Elantra N TCR', pos:null, pts:null, stage:'eliminatoria' },
+    { num:13, series:'Touring Car Simracer League', track:'Hockenheim',              date:'2026-08-27', time:'21:00', car:'Hyundai Elantra N TCR', pos:null, pts:null, stage:'eliminatoria' },
+    { num:14, series:'Touring Car Simracer League', track:'Hermanos Rodriguez',      date:'2026-09-10', time:'21:00', car:'Hyundai Elantra N TCR', pos:null, pts:null, stage:'eliminatoria' },
+    { num:15, series:'Touring Car Simracer League', track:'Interlagos',              date:'2026-09-24', time:'21:00', car:'Hyundai Elantra N TCR', pos:null, pts:null, stage:'eliminatoria' },
+    { num:16, series:'Touring Car Simracer League', track:'Watkins Glen',            date:'2026-10-08', time:'21:00', car:'Hyundai Elantra N TCR', pos:null, pts:null, stage:'eliminatoria' },
+  ];
+  state.races = cal.map((r,i) => ({...r, id: Date.now()+i}));
+  saveState();
+}
+
+// ══════════════════════════════════════════
+//  INIT — al final, después de todas las funciones
+// ══════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', function() {
+  preloadCalendar2026();
+  renderInicio();
+  renderCalendario();
+  renderNotas();
+  renderTrackOptions();
+  renderPilotTabs();
+  renderLapTable();
+  renderBestByTrack();
+  renderTestConditions();
+  initBrakeDragger();
+});
+</script>
+</body>
+</html>
