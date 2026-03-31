@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>GreenLap — Team Dashboard</title>
 <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;400;600;700;900&family=Barlow:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
   :root {
     --green: #a8ff3e;
@@ -764,20 +766,20 @@
       <div id="videoContainer">
         <div class="video-placeholder" style="height:220px; display:flex">
           <div style="font-family:var(--mono); font-size:12px; color:var(--text-dim); text-align:center">
-            Seleccioná una pista y auto,<br>luego hacé clic en "Analizar con IA"
+            Seleccioná una pista y auto,<br>luego hacé clic en "Ver Info de Pista"
           </div>
         </div>
       </div>
       <div id="videoLink" style="margin-top:10px; font-family:var(--mono); font-size:11px; color:var(--text-dim)"></div>
     </div>
+  </div>
 
-    <!-- DATOS DE PISTA -->
-    <div class="card">
-      <div class="card-title">Datos del circuito</div>
-      <div id="trackData">
-        <div style="font-family:var(--mono); font-size:12px; color:var(--text-dim); padding:20px 0; text-align:center">
-          Esperando análisis...
-        </div>
+  <!-- DATOS DE PISTA -->
+  <div class="card" style="margin-bottom:20px">
+    <div class="card-title">Datos del circuito</div>
+    <div id="trackData">
+      <div style="font-family:var(--mono); font-size:12px; color:var(--text-dim); padding:20px 0; text-align:center">
+        Esperando análisis...
       </div>
     </div>
   </div>
@@ -793,13 +795,26 @@
   </div>
 
   <!-- CONSIDERACIONES DE SETUP -->
-  <div class="card">
+  <div class="card" style="margin-bottom:16px">
     <div class="card-title">Consideraciones de setup</div>
     <div id="setupTips">
       <div style="font-family:var(--mono); font-size:12px; color:var(--text-dim); padding:10px 0; text-align:center">
         Esperando análisis...
       </div>
     </div>
+  </div>
+
+  <!-- MAPA INTERACTIVO -->
+  <div class="card" id="trackMapCard" style="margin-bottom:16px;display:none">
+    <div class="card-title">Mapa del circuito · OpenStreetMap</div>
+    <div id="trackLeafletMap" style="height:340px;border-radius:4px;overflow:hidden;background:var(--bg4)"></div>
+    <div id="trackMapLegend" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:12px"></div>
+  </div>
+
+  <!-- TRACK WALK -->
+  <div class="card" id="trackWalkCard" style="display:none">
+    <div class="card-title">Track Walk 360° · Recorrido virtual del circuito</div>
+    <div id="trackWalkContent"></div>
   </div>
 </div>
 
@@ -818,9 +833,8 @@
       <thead>
         <tr>
           <th>POS</th>
-          <th>PILOTO</th>
-          <th>EQUIPO</th>
-          <th style="text-align:right">DIFERENCIA</th>
+          <th>PILOTO / EQUIPO</th>
+          <th style="text-align:right">DIFF</th>
           <th style="text-align:right">PTS</th>
         </tr>
       </thead>
@@ -1454,6 +1468,10 @@ async function getTrackAnalysis() {
   document.getElementById('drivingTips').innerHTML = `<ul class="tip-list">${info.drivingTips.map((t,i)=>`<li><span class="tip-num">0${i+1}</span><span>${t}</span></li>`).join('')}</ul>`;
   document.getElementById('setupTips').innerHTML = `<ul class="tip-list">${info.setupTips.map((t,i)=>`<li><span class="tip-num">S${i+1}</span><span>${t}</span></li>`).join('')}</ul>`;
 
+  renderTrackWalk(track);
+  renderLeafletMap(track);
+
+
   const ytQuery = encodeURIComponent(`${car} ${info.name} iRacing onboard fast lap`);
   const ytUrl = `https://www.youtube.com/results?search_query=${ytQuery}`;
   document.getElementById('videoContainer').innerHTML = `
@@ -1779,18 +1797,23 @@ function getTrackData(trackInput) {
 function renderStandings() {
   const tbody = document.getElementById('standingsBody');
   if(!state.standings.length) {
-    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:24px;font-family:var(--mono);font-size:12px;color:var(--text-dim)">Editá los standings con el botón "Editar"</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;padding:24px;font-family:var(--mono);font-size:12px;color:var(--text-dim)">Cargando standings...</td></tr>`;
     return;
   }
+  const GL_PILOTS = ['Carlos Lambardi','Ismael Melo','Giancarlo Cattaneo','Luis Quinteros'];
   const sorted = [...state.standings].sort((a,b)=>b.pts-a.pts);
   const leader = sorted[0]?.pts || 0;
   tbody.innerHTML = sorted.map((d,i) => {
     const posCls = i===0?'top1':i===1?'top2':i===2?'top3':'';
     const gap = i===0 ? 'Líder' : `–${leader - d.pts}`;
-    return `<tr>
+    const isGL = GL_PILOTS.includes(d.name);
+    const rowStyle = isGL ? 'background:rgba(168,255,62,0.06);' : '';
+    const borderStyle = isGL ? 'border-left:3px solid var(--green);' : '';
+    const glBadge = isGL ? `<span style="font-family:var(--mono);font-size:8px;letter-spacing:1px;padding:1px 5px;border-radius:2px;background:rgba(168,255,62,.15);color:var(--green);border:1px solid var(--green-dim);margin-left:6px;vertical-align:middle">GL</span>` : '';
+    const numBadge = d.num ? `<span style="font-family:var(--mono);font-size:10px;color:var(--text-dim);background:var(--bg4);padding:1px 5px;border-radius:2px;margin-right:5px">#${d.num}</span>` : '';
+    return `<tr style="${rowStyle}${borderStyle}">
       <td class="pos ${posCls}">${i+1}</td>
-      <td><div class="driver-name">${d.name}</div><div class="driver-team">${d.team||''}</div></td>
-      <td><div class="driver-team">${d.series||'Serie Mecano'}</div></td>
+      <td>${numBadge}<span class="driver-name" style="${isGL?'color:var(--green)':''}">${d.name}</span>${glBadge}<div class="driver-team">${d.team||''}</div></td>
       <td class="gap-col">${gap}</td>
       <td class="pts">${d.pts}</td>
     </tr>`;
@@ -2386,10 +2409,356 @@ function clearSheetsUrl() {
 }
 
 // ══════════════════════════════════════════
-//  INIT FINAL
+//  MAPAS SVG DE CIRCUITOS
+// ══════════════════════════════════════════
+//  PRELOAD CALENDARIO 2026
+// ══════════════════════════════════════════
+//  PRELOAD STANDINGS & RESULTADOS REALES
+// ══════════════════════════════════════════
+function preloadRealData() {
+  // Siempre carga standings si están vacíos
+  if (!state.standings || state.standings.length === 0) {
+  state.standings = [{"id": 90001, "name": "Juan Alba", "team": "Scudería LE.GO Nutrición", "pts": 55, "num": "46"}, {"id": 90002, "name": "Andrés Bertoni", "team": "Mafia Racing", "pts": 42, "num": "29"}, {"id": 90003, "name": "Gabriel Mazzoni", "team": "Scudería LE.GO Nutrición", "pts": 38, "num": "84"}, {"id": 90004, "name": "Tomas Schang", "team": "Particular", "pts": 31, "num": "11"}, {"id": 90005, "name": "Hernan Bergara", "team": "JMF Motorsport", "pts": 27, "num": "6"}, {"id": 90006, "name": "Fellipe Porto", "team": "W2 e-ProGP", "pts": 25, "num": "79"}, {"id": 90007, "name": "Ezequiel Castillo", "team": "Team Gengar", "pts": 25, "num": "48"}, {"id": 90008, "name": "Joaquin Weise López", "team": "AFON Simracing", "pts": 25, "num": "31"}, {"id": 90009, "name": "Luciano Granzella", "team": "Patagonia Raicng team", "pts": 22, "num": "81"}, {"id": 90010, "name": "Santiago Maciel", "team": "Scudería LE.GO Nutrición", "pts": 22, "num": "58"}, {"id": 90011, "name": "Emiliano Braña", "team": "Scudería LE.GO Nutrición", "pts": 20, "num": "42"}, {"id": 90012, "name": "Carlos Lambardi", "team": "Green Lap Simracing Team", "pts": 19, "num": "66"}, {"id": 90013, "name": "Agustin Fuchinecco", "team": "", "pts": 18, "num": "40"}, {"id": 90014, "name": "Christian Agostinelli", "team": "Agostinelli Picallex e-sports", "pts": 17, "num": "22"}, {"id": 90015, "name": "Gonzalo Collar", "team": "SARTxMC", "pts": 15, "num": "7"}, {"id": 90016, "name": "Matías Bordoy", "team": "Doya Racing", "pts": 14, "num": "99"}, {"id": 90017, "name": "Eugenio Huisi", "team": "MyD Moza Racing", "pts": 14, "num": "89"}, {"id": 90018, "name": "Nelson Vergara", "team": "TM eMotorsports", "pts": 13, "num": "55"}, {"id": 90019, "name": "Ismael Melo", "team": "Green Lap Simracing Team", "pts": 12, "num": "97"}, {"id": 90020, "name": "Javier Bravo", "team": "MyD eSport", "pts": 11, "num": "98"}, {"id": 90021, "name": "Lautaro Pelletan", "team": "Byte DP", "pts": 10, "num": "26"}, {"id": 90022, "name": "Juan Pelizzari", "team": "JMF Motorsport", "pts": 9, "num": "73"}, {"id": 90023, "name": "Luis Quinteros", "team": "Green Lap Simracing Team", "pts": 9, "num": "50"}, {"id": 90024, "name": "Santiago Barrios", "team": "ATR Argentos", "pts": 9, "num": "33"}, {"id": 90025, "name": "Ezequiel Velimirovich", "team": "Rayo Team", "pts": 8, "num": "88"}, {"id": 90026, "name": "Kevin Emmanuel Griotti", "team": "Club Olimpo ESports", "pts": 7, "num": "8"}, {"id": 90027, "name": "Emmanuel Bertani", "team": "Patagonia Raicng team", "pts": 6, "num": "13"}, {"id": 90028, "name": "Gustavo Cerrudo", "team": "Doya Racing", "pts": 5, "num": "72"}, {"id": 90029, "name": "Manuel Dupero", "team": "SARTxMC", "pts": 4, "num": "36"}, {"id": 90030, "name": "Agustin Roman Torres", "team": "Aracing E-sports Team", "pts": 2, "num": "12"}, {"id": 90031, "name": "Manuel Alberto Pereyra", "team": "JMF Motorsport", "pts": 1, "num": "38"}, {"id": 90032, "name": "Patricio Montivero", "team": "Pampa Racing Team", "pts": 1, "num": "5"}, {"id": 90033, "name": "Sergio Doña", "team": "Rayo Team", "pts": 0, "num": "96"}, {"id": 90034, "name": "Rubén Mazzoni", "team": "Scudería LE.GO Nutrición", "pts": 0, "num": "77"}, {"id": 90035, "name": "Giancarlo Cattaneo", "team": "Green Lap Simracing Team", "pts": 0, "num": "76"}, {"id": 90036, "name": "Javier Antequera", "team": "Dante Simracing", "pts": 0, "num": "69"}, {"id": 90037, "name": "Carlos Recalde", "team": "TOYO", "pts": 0, "num": "64"}, {"id": 90038, "name": "Patricio Cardoso", "team": "Project24 SimRacing", "pts": 0, "num": "63"}, {"id": 90039, "name": "Federico Mendez", "team": "JMF Motorsport", "pts": 0, "num": "32"}, {"id": 90040, "name": "Hernán Escaba", "team": "Project24 SimRacing", "pts": 0, "num": "24"}, {"id": 90041, "name": "Nicolás Bonvicini", "team": "ATR Argentos", "pts": 0, "num": "21"}, {"id": 90042, "name": "Sebastian Erro", "team": "SARTxMC", "pts": 0, "num": "18"}, {"id": 90043, "name": "Benjamin Muiños", "team": "Dm Racing", "pts": 0, "num": "15"}, {"id": 90044, "name": "Mayke Andrade", "team": "W2 ePROGP", "pts": 0, "num": "9"}];
+
+  const f1 = state.races.find(r => r.track === 'Twin Ring Motegi');
+  if (f1 && f1.pos === null) {
+    f1.pos = 12; f1.pts = 11;
+    f1.detalle = [
+      {p:'Carlos Lambardi', pos:12, pts:11, lap:'1:59.672'},
+      {p:'Ismael Melo', pos:35, pts:0, lap:'1:59.946', nota:'DNF'},
+      {p:'Giancarlo Cattaneo', pos:37, pts:0, lap:'2:00.825', nota:'DNF'},
+      {p:'Luis Quinteros', pos:44, pts:0, lap:'—', nota:'DNF'}
+    ];
+  }
+  const f2 = state.races.find(r => r.track === 'Mount Panorama');
+  if (f2 && f2.pos === null) {
+    f2.pos = 14; f2.pts = 9;
+    f2.detalle = [
+      {p:'Ismael Melo', pos:11, pts:12, lap:'2:17.188'},
+      {p:'Luis Quinteros', pos:14, pts:9, lap:'2:19.164'},
+      {p:'Carlos Lambardi', pos:15, pts:8, lap:'2:18.053'},
+      {p:'Giancarlo Cattaneo', pos:34, pts:0, lap:'—', nota:'DNF'}
+    ];
+  }
+  saveState();
+  } // fin if standings vacíos
+}
+
+// ══════════════════════════════════════════
+//  MAPA INTERACTIVO — LEAFLET + OSM
+// ══════════════════════════════════════════
+let leafletMap = null;
+
+const TRACK_MAPS = {
+  'twin ring motegi': {
+    center: [36.5327, 136.5419], zoom: 15,
+    markers: [
+      { lat:36.5378, lng:136.5421, label:'S/F · Recta principal', color:'gold' },
+      { lat:36.5365, lng:136.5398, label:'V1 · Horquilla (frenada clave)', color:'red' },
+      { lat:36.5345, lng:136.5432, label:'V3 · Sector S rápido', color:'green' },
+      { lat:36.5308, lng:136.5408, label:'V10 · V-Corner (apex tardío)', color:'orange' },
+      { lat:36.5318, lng:136.5445, label:'V12 · Chicana final', color:'orange' },
+    ]
+  },
+  'mount panorama': {
+    center: [-33.4408, 149.5574], zoom: 15,
+    markers: [
+      { lat:-33.4499, lng:149.5553, label:'S/F · Recta de largada', color:'gold' },
+      { lat:-33.4468, lng:149.5538, label:'Griffins Bend · Frenada desde subida', color:'red' },
+      { lat:-33.4432, lng:149.5542, label:'Forrest Elbow · Cambio de rasante', color:'red' },
+      { lat:-33.4388, lng:149.5571, label:'The Dipper · Curva ciega', color:'orange' },
+      { lat:-33.4371, lng:149.5598, label:'Conrod Straight · Recta alta velocidad', color:'green' },
+      { lat:-33.4401, lng:149.5622, label:'The Chase · Última curva clave', color:'orange' },
+    ]
+  },
+  'sebring international': {
+    center: [27.4541, -81.3489], zoom: 15,
+    markers: [
+      { lat:27.4572, lng:-81.3484, label:'S/F · Recta principal', color:'gold' },
+      { lat:27.4558, lng:-81.3512, label:'T1-T2 · Chicana (frenada brusca)', color:'red' },
+      { lat:27.4527, lng:-81.3531, label:'T7 · Hairpin (adelantamiento)', color:'red' },
+      { lat:27.4498, lng:-81.3489, label:'T10 · Curva de alta velocidad', color:'green' },
+      { lat:27.4511, lng:-81.3448, label:'T13 · Sebring Corner', color:'orange' },
+      { lat:27.4548, lng:-81.3452, label:'T17 · Frenada antes de la recta', color:'orange' },
+    ]
+  },
+  'road atlanta': {
+    center: [34.1505, -83.8136], zoom: 15,
+    markers: [
+      { lat:34.1528, lng:-83.8128, label:'S/F · Recta de largada', color:'gold' },
+      { lat:34.1518, lng:-83.8154, label:'T1 · Frenada en subida', color:'red' },
+      { lat:34.1492, lng:-83.8162, label:'T5-T6 · Chicane (en pleno)', color:'green' },
+      { lat:34.1473, lng:-83.8138, label:'T10a · "La Caída" (frenada extrema)', color:'red' },
+      { lat:34.1481, lng:-83.8113, label:'T12 · Última curva lenta', color:'orange' },
+    ]
+  },
+  'adelaida': {
+    center: [-34.9200, 138.6017], zoom: 15,
+    markers: [
+      { lat:-34.9185, lng:138.6008, label:'S/F · Brabham Straight', color:'gold' },
+      { lat:-34.9198, lng:138.5992, label:'Brabham Hairpin · Frenada principal', color:'red' },
+      { lat:-34.9215, lng:138.6005, label:'Senna Chicane', color:'orange' },
+      { lat:-34.9208, lng:138.6032, label:'Foster\'s Corner', color:'orange' },
+      { lat:-34.9191, lng:138.6040, label:'Pitlane entry · Frenada T17', color:'red' },
+    ]
+  },
+  'navarra speed circuit': {
+    center: [42.5957, -1.6569], zoom: 15,
+    markers: [
+      { lat:42.5968, lng:-1.6558, label:'S/F · Recta principal', color:'gold' },
+      { lat:42.5978, lng:-1.6578, label:'Curva 1 · Entrada sector 1', color:'orange' },
+      { lat:42.5961, lng:-1.6598, label:'Ángel Nieto · Curva rápida (no levantar)', color:'green' },
+      { lat:42.5945, lng:-1.6572, label:'Horquilla S3 · Adelantamiento', color:'red' },
+      { lat:42.5952, lng:-1.6548, label:'Última chicana · Frenada antes de recta', color:'red' },
+    ]
+  },
+  'motorland aragón': {
+    center: [41.1299, -0.3856], zoom: 15,
+    markers: [
+      { lat:41.1312, lng:-0.3832, label:'S/F · Recta principal', color:'gold' },
+      { lat:41.1325, lng:-0.3858, label:'T1 · Hairpin sector 1', color:'red' },
+      { lat:41.1318, lng:-0.3892, label:'S de alta velocidad · Sector 2', color:'green' },
+      { lat:41.1295, lng:-0.3881, label:'T13-T14 · Complejo lento', color:'orange' },
+      { lat:41.1282, lng:-0.3848, label:'T16 · Adelantamiento secundario', color:'orange' },
+    ]
+  },
+  'zolder': {
+    center: [50.9900, 5.2566], zoom: 15,
+    markers: [
+      { lat:50.9912, lng:5.2578, label:'S/F · Recta de largada', color:'gold' },
+      { lat:50.9921, lng:5.2548, label:'Kleine Chicane · No cortar kerbs', color:'red' },
+      { lat:50.9908, lng:5.2528, label:'Terlamen · Curva rápida izquierda', color:'green' },
+      { lat:50.9891, lng:5.2549, label:'Hairpin Butte · Adelantamiento', color:'red' },
+      { lat:50.9898, lng:5.2570, label:'Sector final · Curvas encadenadas', color:'orange' },
+    ]
+  },
+  'silverstone': {
+    center: [52.0786, -1.0169], zoom: 14,
+    markers: [
+      { lat:52.0786, lng:-1.0169, label:'S/F · Hamilton Straight', color:'gold' },
+      { lat:52.0751, lng:-1.0183, label:'Copse · Alta velocidad (no levantar)', color:'green' },
+      { lat:52.0723, lng:-1.0219, label:'Maggots-Becketts-Chapel · Sector icónico', color:'green' },
+      { lat:52.0758, lng:-1.0246, label:'Vale · Frenada y adelantamiento', color:'red' },
+      { lat:52.0795, lng:-1.0235, label:'Stowe · Apex tardío', color:'orange' },
+      { lat:52.0810, lng:-1.0193, label:'Club Corner · Última curva', color:'orange' },
+    ]
+  },
+  'mugello': {
+    center: [43.9975, 11.3719], zoom: 14,
+    markers: [
+      { lat:44.0016, lng:11.3718, label:'S/F · Recta de salida', color:'gold' },
+      { lat:43.9988, lng:11.3701, label:'San Donato · Hairpin (adelantamiento)', color:'red' },
+      { lat:43.9965, lng:11.3738, label:'Casanova-Savelli · Alta velocidad', color:'green' },
+      { lat:43.9972, lng:11.3762, label:'Arrabbiata 1-2 · Tomar ligadas', color:'green' },
+      { lat:44.0001, lng:11.3745, label:'Bucine · Kerb de salida usable', color:'orange' },
+      { lat:44.0012, lng:11.3728, label:'Biondetti · Última, apex tardío', color:'red' },
+    ]
+  },
+  'monza': {
+    center: [45.6156, 9.2811], zoom: 14,
+    markers: [
+      { lat:45.6205, lng:9.2820, label:'S/F · Recta principal', color:'gold' },
+      { lat:45.6188, lng:9.2786, label:'Variante del Rettifilo · Frenada brutal', color:'red' },
+      { lat:45.6148, lng:9.2778, label:'Variante della Roggia · Chicana 2', color:'red' },
+      { lat:45.6121, lng:9.2810, label:'Lesmo 1-2 · Curvas rápidas', color:'green' },
+      { lat:45.6131, lng:9.2858, label:'Ascari · S rápida (casi en pleno)', color:'green' },
+      { lat:45.6168, lng:9.2869, label:'Parabolica · Apex tardío, salida clave', color:'orange' },
+    ]
+  },
+  'red bull ring': {
+    center: [47.2197, 14.7647], zoom: 15,
+    markers: [
+      { lat:47.2215, lng:14.7642, label:'S/F · Recta principal', color:'gold' },
+      { lat:47.2218, lng:14.7621, label:'T1 · Frenada en cuesta arriba', color:'red' },
+      { lat:47.2208, lng:14.7604, label:'T3 Remus · Curva más rápida', color:'green' },
+      { lat:47.2192, lng:14.7619, label:'T4 · Adelantamiento secundario', color:'orange' },
+      { lat:47.2188, lng:14.7648, label:'T9 · Lenta, define salida a recta', color:'red' },
+    ]
+  },
+  'hockenheim': {
+    center: [49.3278, 8.5672], zoom: 14,
+    markers: [
+      { lat:49.3302, lng:8.5659, label:'S/F · Recta del estadio', color:'gold' },
+      { lat:49.3312, lng:8.5628, label:'Einfahrt Motodrom · Frenada larga', color:'red' },
+      { lat:49.3295, lng:8.5608, label:'Estadio · Kerbs elevados', color:'orange' },
+      { lat:49.3268, lng:8.5618, label:'Mercedes Arena · Última chicana', color:'red' },
+      { lat:49.3248, lng:8.5652, label:'Sector de bosque · Curvas rápidas', color:'green' },
+    ]
+  },
+  'hermanos rodriguez': {
+    center: [19.4042, -99.0907], zoom: 14,
+    markers: [
+      { lat:19.4068, lng:-99.0902, label:'S/F · Recta principal', color:'gold' },
+      { lat:19.4055, lng:-99.0928, label:'Peraltada · Curva ovalada rápida', color:'green' },
+      { lat:19.4032, lng:-99.0935, label:'Foro Sol · Sector del estadio', color:'orange' },
+      { lat:19.4018, lng:-99.0908, label:'Frenada principal · 2200m altitud', color:'red' },
+      { lat:19.4038, lng:-99.0885, label:'Eses · Alta velocidad', color:'green' },
+    ]
+  },
+  'interlagos': {
+    center: [-23.7036, -46.6997], zoom: 14,
+    markers: [
+      { lat:-23.7010, lng:-46.6975, label:'S/F · Recta de salida', color:'gold' },
+      { lat:-23.7018, lng:-46.6997, label:'"S" de Senna · Curvas icónicas', color:'green' },
+      { lat:-23.7042, lng:-46.7008, label:'Curva do Sol · No frenar demasiado', color:'orange' },
+      { lat:-23.7058, lng:-46.6995, label:'Junção · Lenta, define recta', color:'red' },
+      { lat:-23.7048, lng:-46.6972, label:'Salsichões · Pasar recto', color:'orange' },
+    ]
+  },
+  'watkins glen': {
+    center: [42.3368, -76.9272], zoom: 14,
+    markers: [
+      { lat:42.3378, lng:-76.9258, label:'S/F · Recta de salida', color:'gold' },
+      { lat:42.3392, lng:-76.9271, label:'The 90 · T1, frenada principal', color:'red' },
+      { lat:42.3388, lng:-76.9295, label:'"Esses" · Trazada de libro', color:'green' },
+      { lat:42.3365, lng:-76.9298, label:'Boot · Curvas muy rápidas', color:'green' },
+      { lat:42.3348, lng:-76.9272, label:'Bus Stop · Chicane, adelantamiento', color:'orange' },
+    ]
+  }
+};
+
+function renderLeafletMap(trackInput) {
+  const card = document.getElementById('trackMapCard');
+  const mapEl = document.getElementById('trackLeafletMap');
+  const legend = document.getElementById('trackMapLegend');
+  if (!card || !mapEl) return;
+
+  const t = trackInput.toLowerCase().trim();
+  const key = Object.keys(TRACK_MAPS).find(k =>
+    t.includes(k.split(' ')[0]) || k.includes(t.split(' ')[0]) ||
+    k === t || t.includes(k)
+  );
+
+  if (!key) { card.style.display = 'none'; return; }
+
+  card.style.display = 'block';
+
+  // Destroy previous map instance if exists
+  if (leafletMap) { leafletMap.remove(); leafletMap = null; }
+
+  const cfg = TRACK_MAPS[key];
+
+  // Init map
+  leafletMap = L.map('trackLeafletMap', { zoomControl: true, scrollWheelZoom: true })
+    .setView(cfg.center, cfg.zoom);
+
+  // Use OpenStreetMap tiles
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    maxZoom: 19
+  }).addTo(leafletMap);
+
+  // Color map for marker icons
+  const colorHex = { gold:'#ffd93d', red:'#ff4444', green:'#a8ff3e', orange:'#ff9933' };
+  const colorLabel = { gold:'Largada', red:'Frenada clave', green:'Alta velocidad', orange:'Curva importante' };
+
+  // Add markers
+  cfg.markers.forEach(m => {
+    const hex = colorHex[m.color] || '#a8ff3e';
+    const icon = L.divIcon({
+      className: '',
+      html: `<div style="
+        width:14px;height:14px;border-radius:50%;
+        background:${hex};border:2px solid #090c08;
+        box-shadow:0 0 6px ${hex}88;
+        cursor:pointer;
+      "></div>`,
+      iconSize: [14, 14],
+      iconAnchor: [7, 7]
+    });
+    L.marker([m.lat, m.lng], { icon })
+      .addTo(leafletMap)
+      .bindPopup(`<div style="font-family:'Share Tech Mono',monospace;font-size:12px;color:#090c08;min-width:160px"><strong>${m.label}</strong></div>`, {
+        closeButton: false, className: 'gl-popup'
+      });
+  });
+
+  // Legend
+  const usedColors = [...new Set(cfg.markers.map(m => m.color))];
+  legend.innerHTML = usedColors.map(col => `
+    <div style="display:flex;align-items:center;gap:6px;font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text-dim)">
+      <div style="width:10px;height:10px;border-radius:50%;background:${colorHex[col]};flex-shrink:0"></div>
+      ${colorLabel[col]}
+    </div>
+  `).join('');
+
+  // Force map to render correctly after display:block
+  setTimeout(() => { leafletMap.invalidateSize(); }, 150);
+}
+
+// Add Leaflet popup style override
+const leafletStyle = document.createElement('style');
+leafletStyle.textContent = `
+  .leaflet-popup-content-wrapper { background:#141a11;border:1px solid rgba(168,255,62,0.3);border-radius:4px;box-shadow:0 4px 16px rgba(0,0,0,.5); }
+  .leaflet-popup-content { color:#d4e8c2;margin:8px 12px; }
+  .leaflet-popup-tip { background:#141a11; }
+  .leaflet-control-zoom a { background:#141a11;color:#a8ff3e;border-color:rgba(168,255,62,0.3); }
+  .leaflet-control-zoom a:hover { background:#1a2116; }
+  .leaflet-control-attribution { background:rgba(14,19,12,.8);color:#6b8555;font-size:9px; }
+  .leaflet-control-attribution a { color:#6b8555; }
+`;
+document.head.appendChild(leafletStyle);
+
+// ══════════════════════════════════════════
+//  TRACK WALK DATABASE
+// ══════════════════════════════════════════
+const TRACK_WALKS = {
+  'sebring': {
+    name: 'Sebring International Raceway',
+    url: 'https://irtrackwalk.com/sebring-international-raceway/international/afternoon/?corner=start-finish-straight&hlookat=0&vlookat=0&fov=120',
+    description: 'Recorrido 360° de Sebring — tarde, pista seca. Usá las flechas para moverte entre curvas y arrastrá para mirar alrededor.'
+  },
+  // Agregar más pistas acá cuando las tengas:
+  // 'mount panorama': { name: '...', url: '...', description: '...' },
+  // 'road atlanta': { name: '...', url: '...', description: '...' },
+};
+
+function renderTrackWalk(trackInput) {
+  const card = document.getElementById('trackWalkCard');
+  const content = document.getElementById('trackWalkContent');
+  if (!card || !content) return;
+
+  const t = trackInput.toLowerCase();
+  const key = Object.keys(TRACK_WALKS).find(k => t.includes(k.split(' ')[0]) || k.includes(t.split(' ')[0]));
+
+  if (!key) {
+    card.style.display = 'none';
+    return;
+  }
+
+  const tw = TRACK_WALKS[key];
+  card.style.display = 'block';
+  content.innerHTML = `
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <div style="background:var(--bg4);border:1px solid var(--line2);border-radius:4px;padding:20px;display:flex;align-items:center;gap:20px;flex-wrap:wrap">
+        <div style="font-size:44px;flex-shrink:0">🚶</div>
+        <div style="flex:1;min-width:200px">
+          <div style="font-family:var(--cond);font-size:20px;font-weight:700;color:var(--green);margin-bottom:4px">${tw.name}</div>
+          <div style="font-family:var(--mono);font-size:11px;color:var(--text-dim);line-height:1.6;margin-bottom:12px">${tw.description}</div>
+          <a href="${tw.url}" target="_blank" rel="noopener noreferrer"
+            style="display:inline-flex;align-items:center;gap:8px;background:var(--green);color:#090c08;font-family:var(--mono);font-size:11px;letter-spacing:2px;text-transform:uppercase;padding:10px 20px;border-radius:3px;text-decoration:none;font-weight:bold;transition:background .2s"
+            onmouseover="this.style.background='#6abf1f'" onmouseout="this.style.background='var(--green)'">
+            🌐 Abrir Track Walk 360°
+          </a>
+        </div>
+        <div style="text-align:right;flex-shrink:0">
+          <div style="font-family:var(--mono);font-size:9px;color:var(--text-dim);letter-spacing:2px;margin-bottom:6px">POWERED BY</div>
+          <div style="font-family:var(--mono);font-size:12px;color:var(--text-dim)">irtrackwalk.com</div>
+        </div>
+      </div>
+      <div style="font-family:var(--mono);font-size:10px;color:var(--text-dim);padding:0 4px">
+        💡 <strong style="color:var(--text)">Tip:</strong> Recorrelo antes de la sesión de test. Prestá atención a los puntos de frenada, los kerbs y las zonas donde la pista se angosta.
+      </div>
+    </div>`;
+}
+
+// ══════════════════════════════════════════
+//  INIT
 // ══════════════════════════════════════════
 document.addEventListener('DOMContentLoaded', function() {
+  loadState();
   preloadCalendar2026();
+  preloadRealData();
   renderInicio();
   renderCalendario();
   renderNotas();
@@ -2398,9 +2767,11 @@ document.addEventListener('DOMContentLoaded', function() {
   renderLapTable();
   renderBestByTrack();
   renderTestConditions();
+  renderStandings();
   initBrakeDragger();
   initSheets();
 });
+
 </script>
 
 <!-- ══ SYNC BAR ══ -->
